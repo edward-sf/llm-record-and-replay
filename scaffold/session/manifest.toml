@@ -1,0 +1,589 @@
+[project]
+name = "llm-record-and-replay"
+tagline = "Record an LLM application's model and tool calls once, then replay them offline in pytest."
+license = "MIT"
+required_approvals = 0
+
+[milestone]
+description = "General availability of llm-record-and-replay: a team installs it, records their LLM application's model and tool interactions once, and runs that suite in CI with the network blocked and no API spend, getting the same result on every run. A re-record tells a reviewer what changed in tool calls and in the meaning of outputs. The cassette format, the matching rules and the public API are stable under semantic versioning, and the harness is proven on at least one real application beyond its own examples."
+
+[[areas]]
+name = "devops"
+description = "CI, tooling and releases"
+
+[[areas]]
+name = "recording"
+description = "Record modes, replay, the replay guard, matching and the cassette format"
+
+[[areas]]
+name = "redaction"
+description = "Keeping credentials out of cassettes, and scanning for them"
+
+[[areas]]
+name = "assertions"
+description = "Wire readers and the behavioural assertions built on them"
+
+[[areas]]
+name = "diff"
+description = "The behavioural diff after a re-record"
+
+[[areas]]
+name = "docs"
+description = "Guides, the docs site, the design document and the example applications"
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.1.0"
+name = "Record and replay"
+goal = "An engineer installs the plugin, records a model call once with their own key, and replays it in CI with the network blocked."
+areas = ["devops", "recording"]
+exit_criteria = [
+  "A test marked `vcr` that calls the OpenAI SDK and one that calls the Anthropic SDK, each streamed and not streamed, pass in CI from committed cassettes with `--record-mode=none`.",
+  "With default settings, a test that opens a connection with no recording fails, and the failure names the nearest recording.",
+  "Three consecutive replays of the suite give identical results.",
+  "A committed cassette stores its JSON bodies as structured YAML and loads through a safe loader.",
+  "The package installs from PyPI with one command.",
+]
+
+[[phases.issues]]
+key = "scaffold"
+title = "Scaffold the package, dev environment and CI"
+areas = ["devops"]
+scope = "Lay out the Python package and its pytest plugin entry point, the local tooling and the CI pipeline, so the chosen stack is real before any feature is written."
+
+[phases.issues.gates]
+layout = "A `src/` layout package builds with hatchling under `uv build`, supports Python 3.11 and later, depends on `vcrpy` and `pytest-recording`, and registers its plugin through the `pytest11` entry point, so `pytest --help` in a fresh environment shows the plugin is loaded."
+dev_environment = "`uv sync` creates the development environment from the committed lock file, and a `Makefile` has `format`, `lint`, `typecheck`, `test` and `build` targets."
+ci = "GitHub Actions runs on every pull request and on `main`: `ruff format --check`, `ruff check`, `mypy --strict`, `pytest --strict-config --strict-markers` under `coverage` with the network blocked, on each supported Python version, and `uv build`."
+dependency_audit = "`pip-audit` runs in CI against the locked dependencies, and Dependabot covers the `uv` and `github-actions` ecosystems."
+code_scanning = "The CodeQL workflow analyses Python and the workflow files."
+generated_code = "Not applicable: nothing is generated. Committed cassettes are recordings, and the replay tests fail when a cassette no longer matches what its test sends."
+workflow_hardening = "Every workflow declares least-privilege `permissions`, pins each action to a commit SHA and cancels superseded runs, and `actionlint` and `zizmor` check the workflow files in CI."
+required_checks = "The new CI checks are added to the required checks of the `Protect main` ruleset."
+agent_docs = "`AGENTS.md` and `CONTRIBUTING.md` name the real verification commands, which are the `Makefile` targets."
+secrets = "`.env.example` names the provider API key variables that are read only when recording, no secret is committed, and the secret-scan workflow passes."
+
+[[phases.issues]]
+key = "prove-streamed-replay"
+title = "Prove record and replay through VCR.py for both SDKs"
+areas = ["recording", "devops"]
+scope = "Record a streamed and a non-streamed response from the current OpenAI and Anthropic SDKs and replay them from committed cassettes. ADR-0001 rests on this working, and it was not run before the decision."
+acceptance = [
+  "Four tests marked `vcr` pass with `--record-mode=none`: OpenAI and Anthropic, each streamed and not streamed.",
+  "On replay each streamed test receives the same sequence of SDK events it received when recording.",
+  "The suite is run three times in one CI job and the three results are identical.",
+  "A scheduled CI job runs the replay tests against the latest releases of `vcrpy`, `pytest-recording`, `openai` and `anthropic`.",
+  "ADR-0001 records the outcome: the decision holds, or it is reopened with cassetter as the fallback.",
+]
+
+[[phases.issues]]
+key = "replay-guard"
+title = "Block the network and fail on unmatched requests in replay-only mode"
+areas = ["recording"]
+scope = "Turn network blocking on for every test when the record mode is `none`, and fail a test whose request had no recording even when the application caught the error. This establishes guarantee 1."
+acceptance = [
+  "With default settings, a test that is not marked `vcr` and opens an outgoing connection fails.",
+  "A marked test that sends a request with no recording fails, and the failure names the nearest recording and what differs.",
+  "The test still fails when the application under test catches the exception the miss raised.",
+  "One documented setting allows loopback connections, for a suite with a local service.",
+  "In a record mode, a marked test reaches the provider and an unmarked test is still blocked.",
+  "The documentation states that the block covers Python sockets.",
+]
+
+[[phases.issues]]
+key = "cassette-serializer"
+title = "Write cassettes as safe, structured, versioned YAML"
+areas = ["recording"]
+scope = "Register a serializer with VCR.py that owns the on-disk format. This establishes the first half of guarantee 6: loading a cassette never executes code."
+acceptance = [
+  "A JSON request or response body is stored as structured YAML, not as an escaped string.",
+  "A streamed response body is stored as readable text, one event per block.",
+  "Every cassette carries a format version.",
+  "A cassette is written with a safe dump and read with a safe load, and a file containing a Python object tag is rejected with a clear error.",
+  "A cassette written and read back replays the same responses.",
+  "The plugin warns when a test's own configuration replaces the serializer.",
+]
+
+[[phases.issues]]
+key = "publish-package"
+title = "Publish the package to PyPI from a tag"
+areas = ["devops"]
+scope = "Add the release workflow, so every later phase ends in an installable release."
+acceptance = [
+  "The owner has confirmed the distribution name before the first publish, because a name on PyPI cannot be changed afterwards.",
+  "Pushing a version tag builds the package and publishes it to PyPI through trusted publishing, with no long-lived token stored.",
+  "The same workflow creates a GitHub release with the changelog entry for that version.",
+  "The README's install command works in a fresh environment.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.2.0"
+name = "Recordings you can trust"
+goal = "An engineer edits a prompt and the test fails naming the field that changed, and no credential reaches a committed cassette."
+areas = ["recording", "redaction"]
+exit_criteria = [
+  "Two requests that differ only in a system prompt, a sampling setting or an embeddings input do not share a recording.",
+  "A request that differs from its recording only in a field on the documented ignore list replays.",
+  "A cassette recorded with a planted credential in a header, a query string and a body contains none of them.",
+  "A test that stops sending a recorded request fails.",
+  "The scan command exits non-zero on a cassette that contains a key pattern.",
+]
+
+[[phases.issues]]
+key = "match-json-body"
+title = "Match requests on the whole parsed JSON body"
+areas = ["recording"]
+scope = "Register a matcher that compares method, URL and the parsed JSON body, minus a documented list of volatile fields for each known wire format. This establishes guarantee 4."
+acceptance = [
+  "Two requests whose bodies differ in any field outside the ignore list never share a recording.",
+  "The ignore lists for OpenAI-compatible and Anthropic Messages requests are documented, and a team can extend them.",
+  "A request in a format the plugin does not know is matched on its whole body.",
+  "On a miss, the failure names the JSON path that differs from the nearest recording.",
+  "Requests that are equal under the matcher are answered in recorded order, and the documentation says so.",
+  "The plugin warns when a test's own configuration replaces the matcher.",
+]
+
+[[phases.issues]]
+key = "normalise-requests"
+title = "Let a team normalise volatile request content"
+areas = ["recording"]
+scope = "Add one hook, applied before a request is recorded and before it is matched, so a timestamp or a session id inside a prompt does not make every replay miss."
+acceptance = [
+  "A hook that removes a timestamp from message content lets a request with a new timestamp replay.",
+  "The cassette stores the request as normalised.",
+  "Without a hook, matching behaves exactly as in `match-json-body`.",
+  "The guide shows the timestamp case and warns that a hook which removes too much lets different requests share a recording.",
+]
+
+[[phases.issues]]
+key = "redact-on-write"
+title = "Redact credentials and refuse an unsafe write"
+areas = ["redaction"]
+scope = "Redact inside the serializer, where every write passes, and refuse the write when a known credential would survive. This establishes guarantee 2."
+acceptance = [
+  "Credential headers, token query parameters and secret-bearing JSON body fields are replaced before a write, with default settings.",
+  "The values of the stripped headers, and of environment variables the team names, are searched for across the whole cassette, and if one remains the write raises and the file on disk is unchanged.",
+  "A compressed body is decoded before it is checked, and a body that cannot be decoded is refused.",
+  "A team's own filters add to the defaults instead of replacing them.",
+  "Replay of a redacted cassette still matches, since redaction changes no field the matcher compares.",
+  "The documentation states that a secret which appears only in a response is covered by the scan, not by this guarantee.",
+]
+
+[[phases.issues]]
+key = "fail-unplayed"
+title = "Fail a test that leaves a recorded interaction unplayed"
+areas = ["recording"]
+scope = "In replay-only mode, check at the end of each test that every recorded interaction was played, so a stale recording cannot keep a test green."
+acceptance = [
+  "A test that no longer sends a recorded request fails, and the failure lists the unplayed interactions.",
+  "A single test can opt out with a mark argument.",
+  "The check does not run in a record mode.",
+]
+
+[[phases.issues]]
+key = "scan-cassettes"
+title = "Scan cassettes for secrets before a commit"
+areas = ["redaction"]
+scope = "Add a command that searches cassette files for key patterns, for use as a pre-commit hook and in CI."
+acceptance = [
+  "The command exits non-zero and names the file and location when a cassette contains a provider key pattern or a bearer token.",
+  "It prints the location and never the secret itself.",
+  "A pre-commit hook definition is shipped and documented.",
+  "The project's own CI runs the scan over its committed cassettes.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.3.0"
+name = "Behavioural assertions"
+goal = "An engineer asserts on which tools an agent called, with what arguments, and on what it said, with the network blocked."
+areas = ["assertions"]
+exit_criteria = [
+  "A test asserts the sequence and arguments of the tool calls in a replayed run, for both wire formats, streamed and not.",
+  "A test asserts that a tool call's arguments validate against the tool's JSON Schema.",
+  "A semantic assertion passes for a paraphrase and fails for an unrelated text, with the network blocked.",
+  "No assertion imports a provider SDK or calls a model API.",
+]
+
+[[phases.issues]]
+key = "read-openai-chat"
+title = "Read OpenAI-compatible chat exchanges"
+areas = ["assertions"]
+scope = "Turn a recorded Chat Completions request and response, streamed or not, into an exchange: model, messages, tool definitions, tool calls and output text."
+acceptance = [
+  "A non-streamed and a streamed recording of the same call yield equal tool calls and output text.",
+  "Parallel tool calls and their arguments are read in order.",
+  "The reader parses JSON and server-sent events itself and imports no provider SDK.",
+  "An interaction the reader does not recognise is reported as unread, not guessed at.",
+]
+
+[[phases.issues]]
+key = "read-openai-responses"
+title = "Read OpenAI Responses API exchanges"
+areas = ["assertions"]
+scope = "Read a recorded Responses API request and response, streamed or not, into the same exchange shape, since the current OpenAI SDK also speaks this format."
+acceptance = [
+  "A non-streamed and a streamed recording of the same call yield equal tool calls and output text.",
+  "Instructions and input are read as the exchange's messages.",
+  "The reader imports no provider SDK.",
+]
+
+[[phases.issues]]
+key = "read-anthropic"
+title = "Read Anthropic Messages exchanges"
+areas = ["assertions"]
+scope = "Read a recorded Anthropic Messages request and response, streamed or not, into the same exchange shape."
+acceptance = [
+  "A non-streamed and a streamed recording of the same call yield equal tool calls and output text.",
+  "The top-level system prompt is read as part of the exchange's messages.",
+  "Tool-use blocks and their inputs are read in order.",
+  "The reader imports no provider SDK.",
+]
+
+[[phases.issues]]
+key = "assert-tool-calls"
+title = "Assert on the sequence and arguments of tool calls"
+areas = ["assertions"]
+scope = "Add `assert_tool_calls`, which checks the tool calls of the exchanges a test played against an expected sequence."
+acceptance = [
+  "It passes when names and arguments match in order, and fails when a call is missing, extra, reordered or has different arguments.",
+  "A failure shows the expected and the actual sequence side by side.",
+  "Arguments can be matched exactly or by a subset of keys.",
+  "The guide explains that in replay the model's side is fixed, so this assertion gates a re-record.",
+]
+
+[[phases.issues]]
+key = "assert-schema"
+title = "Assert that tool arguments and outputs validate against a schema"
+areas = ["assertions"]
+scope = "Add `assert_schema`, which validates a tool call's arguments against the tool's declared JSON Schema, and a structured output against a schema the test gives."
+acceptance = [
+  "Arguments that violate the recorded tool definition's schema fail the assertion, and the failure names the path that is invalid.",
+  "A structured text output is validated against a schema passed by the test.",
+  "Validation uses the `jsonschema` library.",
+]
+
+[[phases.issues]]
+key = "assert-semantic"
+title = "Assert semantic similarity with a local model"
+areas = ["assertions"]
+scope = "Add `assert_semantic` as an optional extra built on `fastembed`, with the model loaded from a local cache only. This establishes guarantee 5."
+acceptance = [
+  "Installing the package without the extra pulls in no embedding library, and calling the assertion then fails with an install hint.",
+  "The model name and revision are pinned, and the assertion loads the model from the local cache and never downloads it.",
+  "A separate command downloads the model, and the CI template runs it on a cache miss before pytest starts.",
+  "With the cache cold and the network blocked, the failure says the model is absent and names the download command.",
+  "The default threshold is documented, a test can override it, and a failure prints the score.",
+  "A score within a documented tolerance of the threshold is reported as marginal.",
+  "The scorer can be replaced with any function of two strings.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.4.0"
+name = "Example suite and documentation"
+goal = "A newcomer follows the quickstart to a first replayed test in a minute, and can read two complete applications tested on the harness."
+areas = ["docs", "devops"]
+exit_criteria = [
+  "The example suite, an agent built on LangGraph and a RAG application on a bare SDK, passes in CI from committed cassettes with the network blocked.",
+  "Between them the two examples exercise both wire formats and every assertion.",
+  "A person who has not seen the project follows the quickstart from install to a passing replayed test.",
+  "The docs site is published and linked from the README.",
+]
+
+[[phases.issues]]
+key = "example-agent"
+title = "Add a tool-using agent example on LangGraph"
+areas = ["docs"]
+scope = "Write a small agent with at least two tools on LangGraph, record it, and test its tool-use path with the behavioural assertions."
+acceptance = [
+  "The example's tests pass in CI from committed cassettes with `--record-mode=none`.",
+  "The tests use `assert_tool_calls` and `assert_schema`.",
+  "The example's README says how to re-record it with one's own key.",
+  "The committed cassettes pass the secret scan.",
+]
+
+[[phases.issues]]
+key = "example-rag"
+title = "Add a RAG example on a bare SDK"
+areas = ["docs"]
+scope = "Write a small retrieval-augmented application directly on a provider SDK, record it, and test its answers with the semantic assertion."
+acceptance = [
+  "The example's tests pass in CI from committed cassettes with `--record-mode=none`.",
+  "The tests use `assert_semantic` with the cached local model.",
+  "Together with the agent example, both wire formats are exercised.",
+  "The committed cassettes pass the secret scan.",
+]
+
+[[phases.issues]]
+key = "docs-site"
+title = "Publish the docs site with a 60-second quickstart"
+areas = ["docs", "devops"]
+scope = "Publish the guides with MkDocs on GitHub Pages: the quickstart, recording and replay, matching, redaction, the assertions, and a CI template."
+acceptance = [
+  "The site builds in CI and is published to GitHub Pages from `main`.",
+  "The quickstart goes from install to a passing replayed test and is linked first in the README.",
+  "The CI template blocks the network and restores the semantic model's cache.",
+  "Each guarantee in `docs/PRODUCT.md` is explained in the guide for the feature that enforces it.",
+]
+
+[[phases.issues]]
+key = "adoption-guide"
+title = "Write the guide for a suite that already uses VCR.py"
+areas = ["docs"]
+scope = "Explain how a team with existing `vcr` marks and cassettes adopts the plugin, and what in their configuration would switch a guarantee off."
+acceptance = [
+  "The guide says which `vcr_config` keys replace the plugin's matcher and serializer, and what the plugin warns about.",
+  "It says that existing cassettes are re-recorded, because they were written unredacted and in another format.",
+  "It says that the plugin cannot be installed beside `pytest-vcr`.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.5.0"
+name = "Behavioural diff"
+goal = "A reviewer reads what a re-record changed in the application's behaviour in under a minute, from the pull request."
+areas = ["diff", "docs"]
+exit_criteria = [
+  "After a deliberate prompt change to the agent example and a re-record, the diff names the tool call that changed.",
+  "After a re-record that changes only wording, the diff reports the text drift with its similarity score and no tool-call change.",
+  "The diff is produced with the network blocked.",
+  "The Markdown report renders in a pull request.",
+]
+
+[[phases.issues]]
+key = "diff-cassettes"
+title = "Compare cassettes against a git ref, exchange by exchange"
+areas = ["diff"]
+scope = "Add a command that reads each cassette in the working tree and the same file at a git ref, and reports the behaviour changes between them."
+acceptance = [
+  "It reports a tool call added, removed, reordered, or called with different arguments.",
+  "It reports a text output that changed, with a similarity score when the semantic extra is installed and as a plain text change when it is not.",
+  "A cassette that is new or deleted at the ref is reported as such.",
+  "It runs outside pytest, calls no model API and works with the network blocked.",
+  "It exits non-zero when behaviour changed, behind a flag, so CI can gate on it.",
+]
+
+[[phases.issues]]
+key = "diff-report"
+title = "Report the diff as plain text and as Markdown"
+areas = ["diff"]
+scope = "Render the behaviour changes for a terminal and for a pull request, grouped by test, with the tool-sequence changes first."
+acceptance = [
+  "The terminal report is plain text and needs no extra dependency.",
+  "The Markdown report groups changes by test and collapses unchanged tests to a count.",
+  "A documented GitHub Actions step writes the Markdown report to the job summary.",
+  "The README shows a recording of the diff output.",
+]
+
+[[phases.issues]]
+key = "rerecord-guide"
+title = "Document the re-record workflow for a prompt change and a model upgrade"
+areas = ["docs", "diff"]
+scope = "Write the guide a team follows to re-record a suite and review the result, and prove it on the example suite."
+acceptance = [
+  "The guide gives the commands to re-record one test, one module and the whole suite, then run the diff.",
+  "It walks through a prompt change and a model upgrade on the agent example, with the resulting diff shown.",
+  "It says that a re-record is local and paid, and recommends a spend limit in the provider console.",
+]
+
+[[phases.issues]]
+key = "design-document"
+title = "Write the design document on matching and diff decisions"
+areas = ["docs"]
+scope = "Explain, for a reader evaluating the project, why matching and the diff work as they do, and how the project relates to the tools that came before it."
+acceptance = [
+  "It explains the matching rules, the tie rule for equal requests, and why a prompt edit needs a re-record.",
+  "It explains what the diff counts as a behaviour change and how the similarity threshold was chosen.",
+  "It names the prior art plainly, including the small LLM record-and-replay packages, and says what differs.",
+  "It is published on the docs site and linked from the README.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.6.0"
+name = "Fault injection"
+goal = "An engineer edits a cassette to make the provider fail, and tests that the application copes."
+areas = ["recording", "docs"]
+exit_criteria = [
+  "The agent example's retry path is tested offline against a cassette edited to return a rate limit.",
+  "A cassette edited to return a malformed tool call from the model drives the application's error handling in a test.",
+  "A fault cassette is not deleted or overwritten by a re-record.",
+  "ADR-0001 records the decision on timeouts.",
+]
+
+[[phases.issues]]
+key = "fault-cassettes"
+title = "Support hand-edited fault cassettes"
+areas = ["recording", "docs"]
+scope = "Let a person keep an edited cassette that simulates a rate limit, a malformed tool call from the model, or a malformed result from a tool server reached over HTTP, apart from the recordings that get re-recorded."
+acceptance = [
+  "A cassette marked as a fault cassette is never removed or rewritten in any record mode.",
+  "The guide gives a recipe for each fault: a 429 with a `Retry-After` header, a malformed tool call, and a malformed HTTP tool-server result.",
+  "The agent example has a test for its retry path that uses a fault cassette.",
+  "The guide states that a tool result produced inside the application cannot be injected from a cassette.",
+]
+
+[[phases.issues]]
+key = "fault-timeout"
+title = "Decide on, and if accepted add, timeout injection"
+areas = ["recording"]
+scope = "A timeout cannot be stored in a cassette as VCR.py defines one, so injecting it needs one narrow playback shim, which ADR-0001 otherwise rules out. Decide with the owner whether it is worth the exception."
+acceptance = [
+  "ADR-0001 is amended with the decision and its reason.",
+  "If accepted: a marker in a fault cassette makes the HTTP client raise its own timeout error on replay, and the shim lives in one module with its own tests.",
+  "If declined: the guide says so and shows how to test a timeout path without the harness.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.7.0"
+name = "MCP tool calls"
+goal = "An engineer records an agent's tool calls to an MCP server over HTTP and replays them offline."
+areas = ["recording", "assertions"]
+exit_criteria = [
+  "A test of an agent that calls a tool on an MCP server over Streamable HTTP passes from a committed cassette with the network blocked.",
+  "`assert_tool_calls` sees the MCP tool calls of that run.",
+  "The guide states which MCP traffic can be recorded and which cannot.",
+]
+
+[[phases.issues]]
+key = "record-mcp"
+title = "Record and replay MCP tool calls over Streamable HTTP"
+areas = ["recording"]
+scope = "Prove and document recording of request-and-response tool calls to an MCP server reached over Streamable HTTP, against a server run on loopback in the tests."
+acceptance = [
+  "A tool list and a tool call recorded from a local MCP server replay with the server stopped.",
+  "Credentials sent to the MCP server are redacted under the same rules as provider credentials.",
+  "The guide states the limits: no stdio servers, no long-lived event stream, and no server that sends a request and waits for a reply.",
+  "A recording attempt that hits one of those limits fails with a message that names the limit, and does not hang.",
+]
+
+[[phases.issues]]
+key = "read-mcp"
+title = "Read MCP exchanges for assertions and the diff"
+areas = ["assertions", "diff"]
+scope = "Add a wire reader for MCP's JSON-RPC messages, so tool calls made over MCP appear in assertions and in the behavioural diff."
+acceptance = [
+  "A recorded MCP tool call is read with its tool name, arguments and result.",
+  "`assert_tool_calls` and `assert_schema` work on MCP tool calls.",
+  "The diff reports an MCP tool call added, removed, or called with different arguments.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v0.8.0"
+name = "Proven on a real application"
+goal = "A real application, not written for this project, runs its test suite on the harness in its own CI."
+areas = ["recording", "docs"]
+exit_criteria = [
+  "The chosen application's recorded tests pass in its own CI with the network blocked.",
+  "Every problem found while adopting it is fixed or has an issue with a decision on it.",
+]
+
+[[phases.issues]]
+key = "dogfood"
+title = "Run a real application's test suite on the harness"
+areas = ["recording", "docs"]
+scope = "Adopt the harness in one real application chosen by the owner, such as a reopened Foundry or Masterwork, and fix what that turns up."
+acceptance = [
+  "The owner has chosen the application, and the choice is recorded in the issue.",
+  "That application has tests that replay from committed cassettes in its own CI with the network blocked.",
+  "Each problem found is linked from this issue and is fixed, or scheduled with a reason.",
+  "The README names the application as a user of the harness.",
+]
+
+# ---------------------------------------------------------------------------
+
+[[phases]]
+version = "v1.0.0"
+name = "Release"
+goal = "A team can depend on the harness: its cassette format, matching rules and public API are frozen, and its guarantees are each proven by a test."
+areas = ["devops", "recording", "docs"]
+exit_criteria = [
+  "A cassette recorded by an earlier 0.x release replays unchanged, or its migration is documented.",
+  "Each of the six guarantees in `docs/PRODUCT.md` has a named test, and all pass.",
+  "Every item of the release checklist holds.",
+  "`v1.0.0` is tagged and installable from PyPI.",
+]
+
+[[phases.issues]]
+key = "freeze-contract"
+title = "Freeze the cassette format, matching rules and public API"
+areas = ["recording", "docs"]
+scope = "Write down what 1.x will not break and add the tests that hold the project to it. This establishes the second half of guarantee 6: a cassette written by 1.0 replays in every 1.x."
+acceptance = [
+  "A specification of the cassette format and of the matching rules is published on the docs site.",
+  "Fixture cassettes written by 1.0 are committed, and a test replays them on every CI run from then on.",
+  "The public API is listed, and everything outside it is marked private.",
+  "The supported ranges of Python, `vcrpy`, `pytest-recording` and the two SDKs are stated as part of the promise.",
+  "The versioning policy says what counts as a breaking change.",
+]
+
+[[phases.issues]]
+key = "review-guarantees"
+title = "Review the six guarantees and the security policy"
+areas = ["devops", "redaction"]
+scope = "Check each guarantee against the code as it stands before release, and bring `SECURITY.md` up to date."
+acceptance = [
+  "A table in the docs maps each guarantee to the test that proves it.",
+  "Each stated limit of a guarantee in `docs/PRODUCT.md` still matches the behaviour.",
+  "`SECURITY.md` names the supported versions and matches the redaction behaviour.",
+  "The secret scan finds nothing in any committed cassette.",
+]
+
+[[phases.issues]]
+key = "write-up"
+title = "Publish a write-up on testing an LLM application"
+areas = ["docs"]
+scope = "Write the article that explains the problem and the approach to a reader who has not seen the project, using the example suite."
+acceptance = [
+  "The article shows a recorded test, a behavioural assertion and a re-record diff from the example suite.",
+  "It is published and linked from the README.",
+]
+
+[[phases.issues]]
+key = "release-v1"
+title = "Publish v1.0.0"
+areas = ["devops"]
+scope = "Work through the release checklist, tag the release and publish it."
+acceptance = [
+  "Every item of the release checklist is ticked in this issue.",
+  "The `v1.0.0` tag is published to PyPI and has a GitHub release.",
+  "The docs site and the README describe 1.0.",
+]
+
+[release]
+checklist = [
+  "Each of the six guarantees in `docs/PRODUCT.md` has a named, passing test.",
+  "The example suite passes in CI with the network blocked on every supported Python version.",
+  "Three consecutive replays of the example suite give identical results.",
+  "The 1.0 fixture cassettes replay.",
+  "A real application runs its suite on the harness in its own CI.",
+  "No open bug breaks a guarantee.",
+  "The secret scan finds nothing in any committed cassette.",
+  "The supported ranges of Python, `vcrpy`, `pytest-recording` and the SDKs are stated in the README.",
+  "The owner has confirmed the project's name.",
+  "The changelog and the docs site describe 1.0.",
+]
+
+[horizons]
+items = [
+  "More wire formats, such as Gemini and Bedrock.",
+  "MCP servers that speak over stdio, or that push messages on a long-lived stream.",
+  "gRPC and WebSocket traffic, such as realtime model sessions.",
+  "A scheduled check of recordings against the live API.",
+  "Replaying a stream with partly delivered events, for testing stream handling.",
+  "cassetter as an alternative recording layer, to revisit when it reaches 1.0.",
+  "Examples on other frameworks, such as Pydantic AI and LlamaIndex.",
+  "A port to TypeScript for Vitest.",
+]
