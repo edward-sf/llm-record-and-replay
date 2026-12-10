@@ -2,7 +2,7 @@
 
 Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and an empty package scaffold. `v0.1.0` is the first phase, and none of the capabilities below is available.
+> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and the first part of `v0.1.0`: the [replay guard](docs/replay-guard.md), which blocks the network and fails a test whose request had no recording. None of the capabilities below is available yet.
 
 ## Why It Exists
 
@@ -29,7 +29,7 @@ The package is a pytest plugin layered on VCR.py, which does the recording, and 
 
 ## Core Capabilities (`v1.0.0` Scope)
 
-None of these exists yet. This is what `v1.0.0` will do:
+None of these is complete yet. This is what `v1.0.0` will do:
 
 - **Record and replay in pytest:** a test will record its model calls once, with your own key, and replay them in CI with the network blocked and no API spend.
 - **Matching that tells prompts apart:** a request will match a recording only when its whole body matches, apart from a documented list of fields that change on every run.
@@ -52,6 +52,7 @@ These documents describe the project as it stands:
 - [Product specification](docs/PRODUCT.md)
 - [Roadmap to `v1.0.0`](docs/ROADMAP.md)
 - [Stack decision](docs/adr/0001-pytest-plugin-on-vcrpy.md)
+- [The replay guard](docs/replay-guard.md): the network block, the loopback setting and the report for a request with no recording
 - [Agent guide](AGENTS.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
