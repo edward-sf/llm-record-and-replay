@@ -20,4 +20,11 @@ Closes #
 - [ ] Verified locally
 
 ## Project Invariants (check all that apply)
-<!-- scaffold:write documents.md#pr-template-invariants -->
+- [ ] Replay-only mode still blocks the network and fails on an unmatched request (invariant 1)
+- [ ] Every cassette write passes through the redacting serializer (invariant 2)
+- [ ] Replay does not depend on the clock, randomness or ordering (invariant 3)
+- [ ] The matcher still compares the whole JSON body (invariant 4)
+- [ ] Assertions and the diff call no model API and download nothing (invariant 5)
+- [ ] Cassettes load safely and existing ones still replay (invariant 6)
+- [ ] No secrets or real personal data in code, cassettes, fixtures or logs (invariant 7)
+- [ ] N/A (docs or chore only)

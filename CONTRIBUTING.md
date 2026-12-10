@@ -50,7 +50,14 @@ A pull request from such a branch closes no issue.
 
 > Automated dependency bots (`dependabot/*`, `renovate/*`) are automatically exempted by CI.
 
-<!-- scaffold:write documents.md#contributing-branch-examples -->
+**Examples:**
+
+- `chore/2-scaffold-package-and-ci`: the scaffold sub-issue
+- `feat/8-match-json-body`: the sub-issue "Match requests on the whole parsed JSON body"
+- `feat/17-assert-tool-calls`: the sub-issue "Assert on the sequence and arguments of tool calls"
+- `fix/58-redact-credential-in-query-string`: a bug fix with its own sub-issue
+- `docs/clarify-recording-quickstart`: a documentation change with no sub-issue; its pull request closes no issue
+- `release/42-publish-v1.0.0`: the release sub-issue "Publish v1.0.0"
 
 ---
 
@@ -67,7 +74,14 @@ Use `!` before `:` (e.g., `feat(api)!: ...`) for breaking changes.
 
 > **Enforced automatically:** The `PR Conventions` GitHub Actions workflow validates both the branch name and PR title on every pull request.
 
-<!-- scaffold:write documents.md#contributing-title-examples -->
+**Examples:**
+
+- `feat(recording): match requests on the whole parsed JSON body`
+- `fix(redaction): refuse the write when a credential survives in a query string`
+- `feat(assertions): assert on the sequence and arguments of tool calls`
+- `docs: add the product specification and the roadmap to v1.0.0`
+- `ci: run ruff, mypy and the replay tests on every pull request`
+- `feat(recording)!: raise the cassette format to version 2`
 
 ---
 
@@ -91,7 +105,14 @@ Before requesting review or merging a PR, verify:
 2. PR links its one sub-issue with `Closes #N`, or `Refs #N` if a later PR will complete it.
 3. Tests cover both happy paths and failure/edge cases, and pass.
 
-<!-- scaffold:write documents.md#contributing-invariants -->
+4. **`llm-record-and-replay` invariants** (when the change touches application code):
+   - In replay-only mode no test can open an outgoing connection, and an unmatched request still fails the test (`AGENTS.md` invariant 1).
+   - Every cassette write still passes through the serializer, and a new place a credential can appear has a redaction rule and a planted-credential test (invariant 2).
+   - No replay path depends on the clock, randomness, unordered collections or the environment (invariant 3).
+   - The matcher still compares the whole JSON body, and any newly ignored field has a reason and a test (invariant 4).
+   - Assertion and diff code imports no provider SDK, opens no connection and downloads no model (invariant 5).
+   - Cassettes are loaded and dumped with safe functions, and a change that would stop an existing cassette replaying is marked as breaking (invariant 6).
+   - New cassettes, fixtures and examples hold only synthetic content and pass the secret scan (invariant 7).
 
 ---
 
@@ -103,4 +124,11 @@ Before requesting review or merging a PR, verify:
 - `v1.0.0-rc.1`: Feature-complete release candidate for final testing and sign-off.
 - `v1.0.0`: General Availability release with the backwards-compatibility guarantees below.
 
-<!-- scaffold:write documents.md#contributing-compatibility -->
+From `v1.0.0`, within each major version:
+
+- **Cassette format:** a cassette written by any release replays on every later release, and loading it never needs a manual step.
+- **Matching rules:** a request that matched its recording keeps matching it. A field may be added to a default ignore list; none is removed.
+- **Public API:** the plugin's marks, command-line options, configuration keys, assertion functions and commands keep their names and their meaning.
+- **Supported ranges:** the versions of Python, `vcrpy`, `pytest-recording` and the provider SDKs that a release supports are stated in the README, and the promises above hold within them.
+
+A change that breaks any of these waits for the next major version and is marked with `!` in its pull request title. Before `v1.0.0` these surfaces may still change between minor versions, and each such change is called out in the changelog.

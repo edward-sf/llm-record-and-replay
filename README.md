@@ -1,44 +1,60 @@
-<!-- scaffold:template-readme -->
-# Scaffold
+# llm-record-and-replay
 
-Scaffold is a GitHub template repository for starting a software project from a clear, well-founded direction. In a repository made from it, an AI coding agent runs a first session that turns your brief idea into a researched stack decision, a roadmap to `v1.0.0` and the project's documents, carried by one docs pull request for you to review and merge, and that sets up the repository on GitHub before opening the pull request, with issues mirroring the roadmap, branch protection and security scanning.
+Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** rehearsed against a fake GitHub, and not yet run against live GitHub.
+> **Status:** pre-release, and there is no code yet. This repository holds the product specification, the stack decision and the roadmap. `v0.1.0` is the first phase, and none of the capabilities below is available. The name is a working title.
 
-## Use it
+## Why It Exists
 
-1. Create a repository from this template: **Use this template → Create a new repository**.
-2. Optionally, replace this README with a short brief: what you want to build, for whom, and anything you have already decided. A few lines are enough.
-3. Open an agent session in the new repository and state your idea, such as "I want to make a habit tracking app", or say "run the first session".
+LLM applications are non-deterministic and cost money to call, so most teams either skip tests or run live evals that are slow, costly and flaky. Generic HTTP recorders help, but they replay bytes: every model call is a POST to the same URL, so two different prompts can share one recording, an API key can end up in a committed file, and a re-recorded cassette shows a reviewer that bytes changed, not what the application now does differently.
 
-The agent finds its instructions through `AGENTS.md`. It asks only what your brief leaves open, then waits for you at four points: to confirm its playback of your brief, to approve the direction (Gate 1), to approve the roadmap (Gate 2), and, at the end, until you say you are satisfied with the pull request, before it removes Scaffold's own files and hands the pull request to you to merge. Approving the roadmap (Gate 2) is what authorises the agent to create the issues and change the repository's settings, and issues cannot be deleted through the API, so any made from a roadmap you later change stay for you to close. The agent hands you any step its credential is refused, with the command to run or the settings page to visit.
+`llm-record-and-replay` is for the engineer building an agent or a RAG application, the reviewer reading a pull request that changes a prompt, and the team weighing a model upgrade. It tests the application, not the model.
 
-## What the first session delivers
+## Architecture
 
-The full list, with how each item is checked, is in [`scaffold/DELIVERABLES.md`](scaffold/DELIVERABLES.md). In short:
+```mermaid
+flowchart TB
+    Test["A pytest test marked for recording"] --> App["The application under test"]
+    App --> SDK["OpenAI or Anthropic SDK, directly or through LangChain"]
+    SDK --> VCR["VCR.py, driven by pytest-recording"]
+    VCR -- "record modes only" --> Provider["Provider API"]
+    VCR <--> Cassette[("Cassette file in git")]
+    Plugin["llm-record-and-replay: replay guard, matcher, redacting serializer"] -.-> VCR
+    Cassette --> Readers["Wire readers"]
+    Readers --> Assertions["Behavioural assertions"]
+    Readers --> Diff["Diff command"]
+```
 
-- a product specification, `docs/PRODUCT.md`;
-- a stack decision, `docs/adr/0001-<slug>.md`, made by comparing your idea with real projects in its domain;
-- a roadmap, `docs/ROADMAP.md`, with a `v1.0.0` milestone, one epic per phase and sub-issues on GitHub, starting with the code scaffold;
-- a product README, `AGENTS.md` with its Claude Code and Copilot entry points, `CONTRIBUTING.md`, `SECURITY.md`, a license, and issue and pull request templates;
-- workflows that check pull request conventions, scan for secrets and run CodeQL, and Dependabot for GitHub Actions;
-- a `Protect main` ruleset; merge settings that squash with the pull request title, allow no merge commits and delete merged branches; and GitHub's security features, wherever GitHub offers them to the repository;
-- one docs pull request carrying the files above, opened after the GitHub setup, with a readiness report that covers both.
+The package is a pytest plugin layered on VCR.py, which does the recording, and it writes no HTTP interception of its own. It adds the parts that understand LLM traffic: a matcher, a serializer that redacts, a guard that keeps replay offline, and readers that turn a recording into tool calls and text for the assertions and the diff. The data model is in [docs/PRODUCT.md](docs/PRODUCT.md).
 
-The session ends by removing Scaffold's own files, so none of them reach `main` when you merge.
+## Core Capabilities (`v1.0.0` Scope)
 
-## Requirements
+None of these exists yet. This is what `v1.0.0` will do:
 
-- An AI coding agent that can run commands in the repository, and open web pages for the research.
-- The GitHub CLI, `gh`, signed in with write access to the repository. The repository's default branch is `main` and its issues are turned on; the agent checks both first.
-- Python 3.11 or later, for the setup tool, which uses only the standard library.
-- A public repository, for every protection. On the GitHub Free plan, GitHub offers rulesets, secret scanning with push protection, and code scanning only to public repositories, and it offers private vulnerability reporting only to public repositories on any plan. In a private repository, the first session records each feature GitHub declines as not available, and `SECURITY.md` states each gap and what covers it.
+- **Record and replay in pytest:** a test will record its model calls once, with your own key, and replay them in CI with the network blocked and no API spend.
+- **Matching that tells prompts apart:** a request will match a recording only when its whole body matches, apart from a documented list of fields that change on every run.
+- **Redaction by default:** credentials will be removed before a cassette is written, and the write refused if one would survive.
+- **Behavioural assertions:** tests will assert on the sequence and arguments of tool calls, on schema validity, and on the meaning of text, using a small local model.
+- **A behavioural diff:** after a re-record, a command will report which tool calls changed and which outputs drifted in meaning, as plain text and as Markdown for a pull request.
+- **Fault injection:** an edited cassette will simulate a rate limit or a malformed model response.
+- **MCP tool calls:** request-and-response tool calls to an MCP server over HTTP will be recorded and replayed.
 
-## What it will not do
+The six guarantees the product will never break are in [docs/PRODUCT.md](docs/PRODUCT.md#guarantees).
 
-- Write product code, build files or language CI. They come with the first sub-issue of `v0.1.0`, once the stack is decided.
-- Merge or approve the pull request. You review it and merge it.
+## Tech Stack
 
-## Working on Scaffold itself
+Python 3.11+, as a pytest plugin on top of `pytest-recording` and VCR.py. Schema checks will use `jsonschema`, and the optional semantic checks `fastembed`. The project is built with `uv` and hatchling and checked with `ruff`, `mypy` and `pytest`. The reasons, and the alternatives that were weighed, are in [ADR-0001](docs/adr/0001-pytest-plugin-on-vcrpy.md).
 
-Read [`scaffold/dev/README.md`](scaffold/dev/README.md). The `scaffold/dev/` directory is removed at the start of every first session.
+## Documentation
+
+These documents describe the project as it stands:
+
+- [Product specification](docs/PRODUCT.md)
+- [Roadmap to `v1.0.0`](docs/ROADMAP.md)
+- [Stack decision](docs/adr/0001-pytest-plugin-on-vcrpy.md)
+- [Agent guide](AGENTS.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
