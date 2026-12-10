@@ -1,0 +1,46 @@
+name: Bug Report
+description: >-
+  Report a bug in pytest-llm-recording
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear and concise description of what happened.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - "devops: CI, tooling and releases"
+        - "recording: Record modes, replay, the replay guard, matching and the cassette format"
+        - "redaction: Keeping credentials out of cassettes, and scanning for them"
+        - "assertions: Wire readers and the behavioural assertions built on them"
+        - "diff: The behavioural diff after a re-record"
+        - "docs: Guides, the docs site, the design document and the example applications"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Version or commit, and anything about your environment that may matter.

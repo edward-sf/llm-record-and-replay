@@ -14,3 +14,25 @@ Thumbs.db
 
 # Scratch
 tmp/
+
+# Python: bytecode, build output and virtual environments
+__pycache__/
+*.py[cod]
+/build/
+/dist/
+*.egg-info/
+.venv/
+
+# Tool caches and reports of the chosen stack (ruff, mypy, pytest, coverage)
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# MkDocs build output
+/site/
+
+# Package index credentials
+.pypirc

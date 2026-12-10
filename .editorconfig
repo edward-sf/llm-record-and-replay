@@ -13,3 +13,11 @@ indent_style = tab
 
 [*.md]
 trim_trailing_whitespace = false
+
+[*.{py,toml}]
+indent_size = 4
+
+# A cassette is a recording: an editor must not rewrite its whitespace.
+[**/cassettes/**]
+trim_trailing_whitespace = false
+insert_final_newline = unset
