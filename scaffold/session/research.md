@@ -138,7 +138,7 @@ A search for LLM record-and-replay libraries returned a crop of single-author Py
 
 1. In replay-only mode no request reaches the network, and a request with no recording fails the test loudly.
 2. A secret is never written to a cassette, in headers or in bodies.
-3. The same request always gets the same recorded response.
+3. The same sequence of requests always replays the same responses. VCR.py plays each recorded interaction once, in file order, so equal requests are answered in the order they were recorded.
 4. A recording that no longer matches what the application sends is reported, not silently served.
 5. Loading a cassette cannot execute code.
 
@@ -166,3 +166,21 @@ A search for LLM record-and-replay libraries returned a crop of single-author Py
 - **Ruby VCR, Polly.JS, nock and go-vcr were confirmed to exist and be maintained, and not read further.** The cross-language convergence claim rests on VCR.py's statement that its modes match Ruby VCR's.
 - **Nothing was run.** That VCR.py replays a streamed OpenAI or Anthropic response correctly through `httpx2` with today's SDKs is what its patch list and the two frameworks' practice imply, not something this session tested. It is the first thing the scaffold work should prove.
 - **Download counts are one day's reading** and include CI and mirror traffic.
+
+## Corrections after the challenge pass
+
+The challenge pass on ADR-0001 read further sources and found two things these notes had wrong or had left out. Both are corrected here and in the ADR.
+
+- **Pydantic AI left pytest-recording for cassetter on 2026-09-28.** The notes above recorded only that it records with cassetter. The two reference frameworks agree on reusing a recorder and disagree on which. [pydantic-ai pull request 8893](https://github.com/pydantic/pydantic-ai/pull/8893)
+- **Guarantee 3 in the synthesis was worded too strongly** and is reworded above. [vcr/cassette.py](https://github.com/kevin1024/vcrpy/blob/HEAD/vcr/cassette.py)
+
+Further facts it established, each checked again in this session:
+
+- pytest-recording's `--block-network` is off by default; only the record mode defaults to `none`. It refuses to load beside pytest-vcr. [plugin.py](https://github.com/kiwicom/pytest-recording/blob/HEAD/src/pytest_recording/plugin.py)
+- In `rewrite` mode pytest-recording removes the cassette before it builds the VCR object. [_vcr.py](https://github.com/kiwicom/pytest-recording/blob/HEAD/src/pytest_recording/_vcr.py)
+- VCR.py serializes a cassette before it opens the file, has a `before_save_interaction` hook and a `filter_sensitive_data` option, and exposes `play_count` and `all_played` on a cassette. [filesystem.py](https://github.com/kevin1024/vcrpy/blob/HEAD/vcr/persisters/filesystem.py), [advanced](https://github.com/kevin1024/vcrpy/blob/HEAD/docs/advanced.rst), [cassette.py](https://github.com/kevin1024/vcrpy/blob/HEAD/vcr/cassette.py)
+- VCR.py's httpx stub joins the whole response stream while recording. [httpx_stubs.py](https://github.com/kevin1024/vcrpy/blob/HEAD/vcr/stubs/httpx_stubs.py)
+
+Left unreconciled: both SDKs declare Python 3.10+ and depend on `httpx2`, whose PyPI metadata requires 3.11+. The decision's floor of 3.11 does not depend on resolving it.
+
+The challenge pass also reported, from sources this session did not reopen, that fastembed tries its local cache before the network and honours `HF_HUB_OFFLINE`, that the Anthropic SDK wraps and retries a non-SDK exception, and that the MCP client opens a long-lived event stream. The ADR's trade-offs rest on those three as the challenge pass reported them.
