@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from anthropic import Anthropic, AsyncAnthropic
 from openai import AsyncOpenAI, OpenAI
+from pydantic import BaseModel
 
 pytestmark = pytest.mark.vcr
 
@@ -35,6 +36,12 @@ MAX_TOKENS = 64
 # only the headers named here, so no credential, cookie or account id can reach it.
 KEPT_REQUEST_HEADERS = {"accept", "anthropic-version", "content-type"}
 KEPT_RESPONSE_HEADERS = {"content-encoding", "content-type"}
+
+
+def _dump(model: BaseModel) -> dict[str, Any]:
+    # Only the fields the response carried, so that an SDK release which adds an
+    # optional field to one of its types does not change a baseline.
+    return model.model_dump(mode="json", exclude_unset=True)
 
 
 def _keep_request_headers(request: Any) -> Any:
@@ -133,7 +140,7 @@ def test_openai_not_streamed(
         max_completion_tokens=MAX_TOKENS,
         messages=[{"role": "user", "content": PROMPT}],
     )
-    check_baseline([completion.model_dump(mode="json")])
+    check_baseline([_dump(completion)])
 
 
 def test_openai_streamed(
@@ -145,7 +152,7 @@ def test_openai_streamed(
         messages=[{"role": "user", "content": PROMPT}],
         stream=True,
     )
-    check_baseline([chunk.model_dump(mode="json") for chunk in stream])
+    check_baseline([_dump(chunk) for chunk in stream])
 
 
 def test_anthropic_not_streamed(
@@ -157,7 +164,7 @@ def test_anthropic_not_streamed(
         thinking={"type": "disabled"},
         messages=[{"role": "user", "content": PROMPT}],
     )
-    check_baseline([message.model_dump(mode="json")])
+    check_baseline([_dump(message)])
 
 
 def test_anthropic_streamed(
@@ -170,7 +177,7 @@ def test_anthropic_streamed(
         messages=[{"role": "user", "content": PROMPT}],
         stream=True,
     )
-    check_baseline([event.model_dump(mode="json") for event in stream])
+    check_baseline([_dump(event) for event in stream])
 
 
 @pytest.mark.anyio
@@ -182,7 +189,7 @@ async def test_openai_not_streamed_async(
         max_completion_tokens=MAX_TOKENS,
         messages=[{"role": "user", "content": PROMPT}],
     )
-    check_baseline([completion.model_dump(mode="json")])
+    check_baseline([_dump(completion)])
 
 
 @pytest.mark.anyio
@@ -195,7 +202,7 @@ async def test_openai_streamed_async(
         messages=[{"role": "user", "content": PROMPT}],
         stream=True,
     )
-    check_baseline([chunk.model_dump(mode="json") async for chunk in stream])
+    check_baseline([_dump(chunk) async for chunk in stream])
 
 
 @pytest.mark.anyio
@@ -208,7 +215,7 @@ async def test_anthropic_not_streamed_async(
         thinking={"type": "disabled"},
         messages=[{"role": "user", "content": PROMPT}],
     )
-    check_baseline([message.model_dump(mode="json")])
+    check_baseline([_dump(message)])
 
 
 @pytest.mark.anyio
@@ -222,4 +229,4 @@ async def test_anthropic_streamed_async(
         messages=[{"role": "user", "content": PROMPT}],
         stream=True,
     )
-    check_baseline([event.model_dump(mode="json") async for event in stream])
+    check_baseline([_dump(event) async for event in stream])

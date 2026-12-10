@@ -1,0 +1,200 @@
+[
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": "",
+          "refusal": null,
+          "role": "assistant"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": "one"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "rnkCKfRczKb41DX",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": ","
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "1",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": " two"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "JnY7JllCDqpVKu",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": ","
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "q",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": " three"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "XHShI5fIlRg9",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": ","
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "h",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": " four"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "aF9GJK7yzvJEQ",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": ","
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "o",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {
+          "content": " five"
+        },
+        "index": 0,
+        "finish_reason": null
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "xNdVI7yHd3icR",
+    "service_tier": "default",
+    "system_fingerprint": null
+  },
+  {
+    "id": "chatcmpl-EtgA6nUpHbDTYCsmGs2O2SLHpgl8C",
+    "choices": [
+      {
+        "delta": {},
+        "index": 0,
+        "finish_reason": "stop"
+      }
+    ],
+    "created": 1796938818,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "object": "chat.completion.chunk",
+    "obfuscation": "tq6kva7Q2QSa",
+    "service_tier": "default",
+    "system_fingerprint": null
+  }
+]
