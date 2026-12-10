@@ -1,10 +1,10 @@
 # Security Policy
 
-`llm-record-and-replay` records real traffic between an application and a model provider, made with real API keys, into files that are committed to git, and it loads those files on every test run. A flaw that lets a credential reach a cassette, lets a replay-only run reach the network, or lets a cassette execute code is a security issue.
+`pytest-llm-recording` records real traffic between an application and a model provider, made with real API keys, into files that are committed to git, and it loads those files on every test run. A flaw that lets a credential reach a cassette, lets a replay-only run reach the network, or lets a cassette execute code is a security issue.
 
 ## Supported Versions
 
-During pre-`v1.0.0` development, security fixes for `llm-record-and-replay` reach `main` through pull requests like any change and ship in the next minor or patch release. Once `v1.0.0` is released, security patches will be supported for the latest `v1.x` release line.
+During pre-`v1.0.0` development, security fixes for `pytest-llm-recording` reach `main` through pull requests like any change and ship in the next minor or patch release. Once `v1.0.0` is released, security patches will be supported for the latest `v1.x` release line.
 
 ## Reporting a Vulnerability
 

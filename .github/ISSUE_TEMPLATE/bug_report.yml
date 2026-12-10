@@ -1,6 +1,6 @@
 name: Bug Report
 description: >-
-  Report a bug in llm-record-and-replay
+  Report a bug in pytest-llm-recording
 labels: ["bug"]
 body:
   - type: textarea

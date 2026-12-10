@@ -1,11 +1,11 @@
 [project]
-name = "llm-record-and-replay"
+name = "pytest-llm-recording"
 tagline = "Record an LLM application's model and tool calls once, then replay them offline in pytest."
 license = "MIT"
 required_approvals = 0
 
 [milestone]
-description = "General availability of llm-record-and-replay: a team installs it, records their LLM application's model and tool interactions once, and runs that suite in CI with the network blocked and no API spend, getting the same result on every run. A re-record tells a reviewer what changed in tool calls and in the meaning of outputs. The cassette format, the matching rules and the public API are stable under semantic versioning, and the harness is proven on at least one real application beyond its own examples."
+description = "General availability of pytest-llm-recording: a team installs it, records their LLM application's model and tool interactions once, and runs that suite in CI with the network blocked and no API spend, getting the same result on every run. A re-record tells a reviewer what changed in tool calls and in the meaning of outputs. The cassette format, the matching rules and the public API are stable under semantic versioning, and the harness is proven on at least one real application beyond its own examples."
 
 [[areas]]
 name = "devops"
@@ -53,7 +53,7 @@ areas = ["devops"]
 scope = "Lay out the Python package and its pytest plugin entry point, the local tooling and the CI pipeline, so the chosen stack is real before any feature is written."
 
 [phases.issues.gates]
-layout = "A `src/` layout package builds with hatchling under `uv build`, supports Python 3.11 and later, depends on `vcrpy` and `pytest-recording`, and registers its plugin through the `pytest11` entry point, so `pytest --help` in a fresh environment shows the plugin is loaded."
+layout = "A `src/` layout package, distributed as `pytest-llm-recording` and imported as `pytest_llm_recording`, builds with hatchling under `uv build`, supports Python 3.11 and later, depends on `vcrpy` and `pytest-recording`, and registers its plugin through the `pytest11` entry point, so `pytest --help` in a fresh environment shows the plugin is loaded."
 dev_environment = "`uv sync` creates the development environment from the committed lock file, and a `Makefile` has `format`, `lint`, `typecheck`, `test` and `build` targets."
 ci = "GitHub Actions runs on every pull request and on `main`: `ruff format --check`, `ruff check`, `mypy --strict`, `pytest --strict-config --strict-markers` under `coverage` with the network blocked, on each supported Python version, and `uv build`."
 dependency_audit = "`pip-audit` runs in CI against the locked dependencies, and Dependabot covers the `uv` and `github-actions` ecosystems."
@@ -111,7 +111,7 @@ title = "Publish the package to PyPI from a tag"
 areas = ["devops"]
 scope = "Add the release workflow, so every later phase ends in an installable release."
 acceptance = [
-  "The owner has confirmed the distribution name before the first publish, because a name on PyPI cannot be changed afterwards.",
+  "The package is published as `pytest-llm-recording`, the name the owner chose, after a check that it is still free on PyPI, because a name there cannot be changed afterwards.",
   "Pushing a version tag builds the package and publishes it to PyPI through trusted publishing, with no long-lived token stored.",
   "The same workflow creates a GitHub release with the changelog entry for that version.",
   "The README's install command works in a fresh environment.",
@@ -572,7 +572,6 @@ checklist = [
   "No open bug breaks a guarantee.",
   "The secret scan finds nothing in any committed cassette.",
   "The supported ranges of Python, `vcrpy`, `pytest-recording` and the SDKs are stated in the README.",
-  "The owner has confirmed the project's name.",
   "The changelog and the docs site describe 1.0.",
 ]
 

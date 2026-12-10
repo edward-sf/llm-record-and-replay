@@ -259,3 +259,19 @@ Research weighs each option on two criteria: whether it solves the core requirem
 The owner replied to the revised playback, on 2026-12-10:
 
 > Yes, that's it
+
+## After the confirmation: the project's name
+
+The playback used `llm-record-and-replay` as a working title. Before the first session finished, the owner asked to settle the name, on 2026-12-10:
+
+> Let's brainstorm and settle this before finishing our first session.
+
+**Asked:** when someone meets this name for the first time, on a resume line or in a PyPI search, what do you want it to make them think?
+
+**The owner answered:**
+
+> A reader should have a basic understanding of the tool's utility. We should match our naming convention to what viewers would expect on PyPl.
+
+Three free names were offered: `pytest-llm-recording` (recommended), `pytest-llm-regression` and `pytest-agent-recording`. **The owner chose:** "pytest-llm-recording"
+
+The project is `pytest-llm-recording`, imported as `pytest_llm_recording`. The GitHub repository keeps the name `llm-record-and-replay` for the rest of the first session; whether to rename it is the owner's decision after the pull request merges.

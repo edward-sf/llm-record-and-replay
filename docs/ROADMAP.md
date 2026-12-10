@@ -1,4 +1,4 @@
-# `llm-record-and-replay` — Roadmap to `v1.0.0`
+# `pytest-llm-recording` — Roadmap to `v1.0.0`
 
 All work toward General Availability is tracked under the single [**`v1.0.0` GitHub Milestone**](https://github.com/edward-sf/llm-record-and-replay/milestone/1), organized into **9 vertical phases** (`v0.1.0` → `v1.0.0`) using GitHub Parent Issues (`epic`) and native Sub-Issues.
 
@@ -183,7 +183,6 @@ flowchart LR
 - [ ] No open bug breaks a guarantee.
 - [ ] The secret scan finds nothing in any committed cassette.
 - [ ] The supported ranges of Python, `vcrpy`, `pytest-recording` and the SDKs are stated in the README.
-- [ ] The owner has confirmed the project's name.
 - [ ] The changelog and the docs site describe 1.0.
 
 ---

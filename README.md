@@ -1,14 +1,14 @@
-# llm-record-and-replay
+# pytest-llm-recording
 
 Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** pre-release, and there is no code yet. This repository holds the product specification, the stack decision and the roadmap. `v0.1.0` is the first phase, and none of the capabilities below is available. The name is a working title.
+> **Status:** pre-release, and there is no code yet. This repository holds the product specification, the stack decision and the roadmap. `v0.1.0` is the first phase, and none of the capabilities below is available.
 
 ## Why It Exists
 
 LLM applications are non-deterministic and cost money to call, so most teams either skip tests or run live evals that are slow, costly and flaky. Generic HTTP recorders help, but they replay bytes: every model call is a POST to the same URL, so two different prompts can share one recording, an API key can end up in a committed file, and a re-recorded cassette shows a reviewer that bytes changed, not what the application now does differently.
 
-`llm-record-and-replay` is for the engineer building an agent or a RAG application, the reviewer reading a pull request that changes a prompt, and the team weighing a model upgrade. It tests the application, not the model.
+`pytest-llm-recording` is for the engineer building an agent or a RAG application, the reviewer reading a pull request that changes a prompt, and the team weighing a model upgrade. It tests the application, not the model.
 
 ## Architecture
 
@@ -19,7 +19,7 @@ flowchart TB
     SDK --> VCR["VCR.py, driven by pytest-recording"]
     VCR -- "record modes only" --> Provider["Provider API"]
     VCR <--> Cassette[("Cassette file in git")]
-    Plugin["llm-record-and-replay: replay guard, matcher, redacting serializer"] -.-> VCR
+    Plugin["pytest-llm-recording: replay guard, matcher, redacting serializer"] -.-> VCR
     Cassette --> Readers["Wire readers"]
     Readers --> Assertions["Behavioural assertions"]
     Readers --> Diff["Diff command"]

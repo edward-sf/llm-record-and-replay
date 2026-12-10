@@ -7,9 +7,9 @@ This repository was created from the Scaffold template and has not completed its
 - **To work on the Scaffold template itself** (only if the owner asked for that): read `scaffold/dev/README.md` instead.
 <!-- scaffold:banner-end -->
 
-# llm-record-and-replay — Agent Guide
+# pytest-llm-recording — Agent Guide
 
-This file is the canonical guide for every coding agent working on `llm-record-and-replay`, a pytest plugin that records an LLM application's model and tool calls and replays them offline. The name is a working title. Read these before a structural change:
+This file is the canonical guide for every coding agent working on `pytest-llm-recording`, a pytest plugin that records an LLM application's model and tool calls and replays them offline. It is published as `pytest-llm-recording` and imported as `pytest_llm_recording`. Read these before a structural change:
 
 - Product specification, guarantees and data model: `docs/PRODUCT.md`
 - Roadmap and issue map: `docs/ROADMAP.md`

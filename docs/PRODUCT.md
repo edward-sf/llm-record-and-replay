@@ -1,8 +1,8 @@
-# llm-record-and-replay — Product Specification
+# pytest-llm-recording — Product Specification
 
-`llm-record-and-replay` is a pytest plugin that lets a team building an LLM application record its model and tool calls once and replay them offline in CI, with assertions and a re-record diff that describe behaviour instead of bytes.
+`pytest-llm-recording` is a pytest plugin that lets a team building an LLM application record its model and tool calls once and replay them offline in CI, with assertions and a re-record diff that describe behaviour instead of bytes.
 
-The name is a working title. The owner has not yet named the project.
+It is published as `pytest-llm-recording` and imported as `pytest_llm_recording`. The name says what it extends: `pytest-recording`, for LLM traffic.
 
 ## Problem
 
@@ -95,7 +95,7 @@ flowchart TB
     VCR -- "record modes only" --> Provider["Provider API"]
     VCR <--> Cassette[("Cassette file in git")]
 
-    subgraph Plugin["llm-record-and-replay"]
+    subgraph Plugin["pytest-llm-recording"]
         Guard["Replay guard"]
         Matcher["Matcher"]
         Serializer["Serializer and redactor"]

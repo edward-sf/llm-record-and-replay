@@ -1,6 +1,6 @@
 # Contributing & DevOps Conventions
 
-Welcome to `llm-record-and-replay`! This document establishes the repository workflow, branch naming, commit conventions, and branch protection standards used to take `llm-record-and-replay` cleanly to `v1.0.0` and beyond.
+Welcome to `pytest-llm-recording`! This document establishes the repository workflow, branch naming, commit conventions, and branch protection standards used to take `pytest-llm-recording` cleanly to `v1.0.0` and beyond.
 
 ---
 
@@ -105,7 +105,7 @@ Before requesting review or merging a PR, verify:
 2. PR links its one sub-issue with `Closes #N`, or `Refs #N` if a later PR will complete it.
 3. Tests cover both happy paths and failure/edge cases, and pass.
 
-4. **`llm-record-and-replay` invariants** (when the change touches application code):
+4. **`pytest-llm-recording` invariants** (when the change touches application code):
    - In replay-only mode no test can open an outgoing connection, and an unmatched request still fails the test (`AGENTS.md` invariant 1).
    - Every cassette write still passes through the serializer, and a new place a credential can appear has a redaction rule and a planted-credential test (invariant 2).
    - No replay path depends on the clock, randomness, unordered collections or the environment (invariant 3).
@@ -118,7 +118,7 @@ Before requesting review or merging a PR, verify:
 
 ## 6. Versioning & Releases
 
-`llm-record-and-replay` follows [Semantic Versioning 2.0.0](https://semver.org/):
+`pytest-llm-recording` follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 - `v0.1.0` – `v0.N.0`: Vertical pre-GA phases leading to feature completion, as planned in `docs/ROADMAP.md`.
 - `v1.0.0-rc.1`: Feature-complete release candidate for final testing and sign-off.
