@@ -39,3 +39,6 @@ htmlcov/
 
 # Scratch export read by `make audit`
 .audit-requirements.txt
+
+# Scratch output of `make replay`
+.replay-*

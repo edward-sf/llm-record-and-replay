@@ -1,6 +1,6 @@
 # ADR-0001: A pytest plugin layered on VCR.py
 
-- **Status:** Accepted
+- **Status:** Accepted. Its central assumption was verified on 2026-12-10; see [Verification](#verification).
 - **Date:** 2026-12-10
 - **Decision makers:** `edward-sf` (owner)
 
@@ -115,8 +115,28 @@ The decision trades control over the recording layer for a smaller product whose
 - **MCP recording is narrow.** VCR.py buffers a whole response while recording, so a long-lived event stream, or a server that sends a request and waits, cannot be recorded. That leaves request-and-response tool calls over Streamable HTTP, and it needs a third wire reader, for JSON-RPC. MCP over stdio is out of reach entirely.
 - **The semantic extra needs a warm cache.** Mitigation: the download command and the CI template above, and a clear failure when the model is absent.
 - **We write the safe defaults that cassetter gives away.** Mitigation: they are small, and guarantees 1, 2, 4 and 6 each get a test.
-- **Nothing was run.** That VCR.py replays a streamed response from today's OpenAI and Anthropic SDKs through `httpx2` is implied by its patch list and by LangChain's practice, not tested in this session. The same holds for its `aiohttp` and `requests` patches. Mitigation: the scaffold sub-issue proves the streamed case first. If it fails, this decision is reopened, with cassetter as the fallback.
+- **Nothing was run when this was decided.** That VCR.py replays a streamed response from today's OpenAI and Anthropic SDKs through `httpx2` was implied by its patch list and by LangChain's practice, not tested. It has since been run, and it holds: see [Verification](#verification). Its `aiohttp` and `requests` patches are still untested.
 - **Sources not opened.** The eval frameworks the brief names (promptfoo, DeepEval, Inspect), Docker's `cagent` and EvalView were not read. It is uncertain whether one already offers a behavioural diff over recorded runs.
+
+## Verification
+
+The sub-issue "Prove record and replay through VCR.py for both SDKs" ([#3](https://github.com/edward-sf/pytest-llm-recording/issues/3)) ran the assumption this decision rests on. **The decision holds.** cassetter stays the alternative to revisit at its 1.0, not a fallback in use.
+
+**What was run, on 2026-12-10.** `tests/test_sdk_replay.py` holds eight tests marked `vcr`: OpenAI Chat Completions and Anthropic Messages, each streamed and not streamed, each through the synchronous and the asynchronous client. Each was recorded once against the live API and is replayed from a committed cassette with `--record-mode=none` and the network blocked.
+
+- **Versions:** `vcrpy` 9.4.2, `pytest-recording` 0.15.0, `openai` 3.66.0, `anthropic` 2.20.0 and `httpx2` 2.18.1. Recorded on Python 3.15 and replayed on 3.11 and 3.15; CI replays on 3.11 to 3.15.
+- **Streams replay with the same SDK events.** The run that records a cassette saves what the SDK returned beside it, and every replay is compared with that baseline. The Anthropic stream replays as the same seven events and the OpenAI stream as the same eleven chunks, with the same payloads.
+- **Replay is repeatable.** `make replay` runs the suite three times and compares the three lists of results; CI runs it in one job.
+- **New releases are watched.** The `Latest versions` workflow replays the cassettes every day against the newest `vcrpy`, `pytest-recording`, `openai`, `anthropic` and `httpx2`. It holds no key and cannot record.
+
+**What the run showed that later sub-issues must handle:**
+
+- **A recorded failure replays as a failure.** VCR.py wrote a `429` response to a cassette as readily as a `200`. A recording run that fails leaves a cassette that replays the error until it is deleted. The recording workflow should say so, or refuse to keep it.
+- **The SDKs need no response header but `content-type`.** The test cassettes keep three request headers and two response headers and drop the rest, and both SDKs replay from them. The serializer can therefore redact response headers by keeping a short list, not by naming what to remove.
+- **`zstd` is a gap.** On Python 3.14 and later `httpx2` asks for `zstd`, and VCR.py 9.4.2 decodes only `gzip`, `deflate` and, where `brotli` is installed, `br`. Every body in these recordings was stored as text, so neither provider exercised the gap. A body that did arrive as `zstd` would be stored compressed and would replay only where `zstd` can be decoded. The serializer's refusal to write a body it cannot decode covers this.
+- **VCR.py's default matching ignores the body,** as the Context notes. The tests add `body` to `match_on` until the plugin's own matcher exists.
+
+**Still unverified:** VCR.py's `aiohttp` and `requests` patches, the OpenAI Responses API, tool calls, and recording on any Python other than 3.15.
 
 ## Review Notes
 
