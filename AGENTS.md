@@ -10,7 +10,7 @@ This file is the canonical guide for every coding agent working on `pytest-llm-r
 
 ## 1. Architecture and Hard Boundaries
 
-The package is a pytest plugin layered on `pytest-recording` and VCR.py. It adds a replay guard, a matcher, a serializer that also redacts, wire readers, assertions and a diff command. No code exists yet; these boundaries bind the code as it lands.
+The package is a pytest plugin layered on `pytest-recording` and VCR.py. It adds a replay guard, a matcher, a serializer that also redacts, wire readers, assertions and a diff command. Only the scaffold exists so far: an empty plugin module, the tooling and CI. These boundaries bind the code as it lands.
 
 - **Only VCR.py intercepts HTTP.** Do not add an interceptor, a transport or a socket patch. The one possible exception is a playback shim for timeouts, and only if the sub-issue "Decide on, and if accepted add, timeout injection" amends ADR-0001 to allow it.
 - **Do not add a proxy or a mock server.**
@@ -48,7 +48,13 @@ The stack is Python 3.11+, `uv`, hatchling, `ruff`, `mypy` in strict mode and `p
   - A hook never swallows an exception, and nothing catches a broad exception around replay, because a hidden miss breaks invariant 1.
   - A failure names the cassette file and what differs.
   - Recording uses a real key read from the environment, is run locally and costs money. Never record in CI.
-- **Verification before pushing:** there are no verification commands yet. The sub-issue "Scaffold the package, dev environment and CI" in `v0.1.0` establishes them as `Makefile` targets, and this section will list them.
+- **Verification before pushing:** `uv sync` creates the environment from `uv.lock`. Run these `Makefile` targets; CI runs the same ones, and each must pass.
+  - `make lint`: `ruff format --check` and `ruff check`. `make format` applies the formatting and the safe fixes.
+  - `make typecheck`: `mypy` in strict mode over `src` and `tests`.
+  - `make test`: `pytest` under `coverage`, with `--strict-config`, `--strict-markers` and the network blocked.
+  - `make build`: `uv build`, then a check that the built wheel registers the plugin in an empty environment.
+  - `make audit`: `pip-audit` against the locked dependencies.
+  - `make lint-workflows`: `actionlint` and `zizmor` over `.github`. Run it after changing a workflow; it needs `actionlint` on the `PATH`.
 
 ## 4. Git, Branch and Pull Request Workflow
 

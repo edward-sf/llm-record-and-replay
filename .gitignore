@@ -36,3 +36,6 @@ htmlcov/
 
 # Package index credentials
 .pypirc
+
+# Scratch export read by `make audit`
+.audit-requirements.txt

@@ -11,7 +11,7 @@ Where GitHub offers rulesets to this repository, the `main` branch is protected 
 - **Pull Requests required:** Direct pushes to `main` are blocked; every change lands via a PR.
 - **Linear history enforced:** Merge commits are disabled; **Squash & Merge** is the default (using the PR title as the commit subject), with Rebase & Merge available when multi-commit history is intentional.
 - **Force pushes & deletions blocked:** `main` cannot be force-pushed or deleted.
-- **Required status checks:** `PR Conventions` and `Secret scan` from the first session; the scaffold sub-issue adds the project's CI checks. CodeQL runs on every pull request and reports to the Security tab; it is not a required check until the scaffold sub-issue decides.
+- **Required status checks:** `PR Conventions`, `Secret scan` and `CI`. `CI` is the last job of the `CI` workflow and passes only when every other job in it passed: lint and typecheck, the tests on each supported Python version, the build, the dependency audit and the workflow lint. CodeQL runs on every pull request and reports to the Security tab; it is not a required check, because its jobs pass whenever the analysis runs, whatever it finds.
 - **Conversation resolution:** All PR review threads must be resolved prior to merge.
 - **Auto-delete head branches:** Merged PR branches are deleted automatically on GitHub.
 
@@ -104,8 +104,15 @@ Before requesting review or merging a PR, verify:
 1. Branch name and PR title pass the `PR Conventions` check.
 2. PR links its one sub-issue with `Closes #N`, or `Refs #N` if a later PR will complete it.
 3. Tests cover both happy paths and failure/edge cases, and pass.
+4. The verification commands pass. `uv sync` creates the environment from `uv.lock`, and CI runs the same `Makefile` targets:
+   - `make lint`: `ruff format --check` and `ruff check` (`make format` applies the fixes).
+   - `make typecheck`: `mypy` in strict mode.
+   - `make test`: `pytest` under `coverage`, with the network blocked.
+   - `make build`: `uv build`, and a check that the wheel registers the plugin.
+   - `make audit`: `pip-audit` against the locked dependencies.
+   - `make lint-workflows`: `actionlint` and `zizmor`, after a workflow change; it needs `actionlint` installed.
 
-4. **`pytest-llm-recording` invariants** (when the change touches application code):
+5. **`pytest-llm-recording` invariants** (when the change touches application code):
    - In replay-only mode no test can open an outgoing connection, and an unmatched request still fails the test (`AGENTS.md` invariant 1).
    - Every cassette write still passes through the serializer, and a new place a credential can appear has a redaction rule and a planted-credential test (invariant 2).
    - No replay path depends on the clock, randomness, unordered collections or the environment (invariant 3).

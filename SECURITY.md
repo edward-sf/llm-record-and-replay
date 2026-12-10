@@ -21,7 +21,7 @@ You can expect an initial acknowledgment within **48 hours** and a remediation t
 
 ## Core Security Invariants in Scope
 
-No code exists yet. These are the invariants the code is held to as it lands, and a way to break any of them is a vulnerability in scope.
+No feature code exists yet. These are the invariants the code is held to as it lands, and a way to break any of them is a vulnerability in scope.
 
 - **Credentials stay out of cassettes:** no credential a request carried is written to a cassette, whether it travelled in a header, a query string or a body. The serializer redacts every write and refuses the write if a known credential would survive.
 - **Replay stays offline:** in replay-only mode no test opens an outgoing connection through a Python socket. The replay guard blocks it and fails the test.

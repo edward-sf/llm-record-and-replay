@@ -7,4 +7,4 @@ Follow `AGENTS.md` at the repository root. It is the canonical guide for every c
 - Invariants, in full in `AGENTS.md`: 1. replay never reaches the network; 2. no request credential is written; 3. replay is deterministic; 4. a recording answers only its own request; 5. assertions and the diff cost nothing; 6. a cassette is stable data; 7. committed cassettes hold only synthetic content.
 - Branches: `<type>/<issue-number>-<short-kebab-summary>`. Pull request titles: Conventional Commits.
 - Each pull request addresses one sub-issue: `Closes #<number>` from the one that completes it, `Refs #<number>` from an earlier one.
-- Verification commands: none yet; the sub-issue "Scaffold the package, dev environment and CI" in `v0.1.0` establishes them.
+- Verification commands: `make lint`, `make typecheck`, `make test`, `make build` and `make audit`, after `uv sync`; `AGENTS.md` section 3 describes each.
