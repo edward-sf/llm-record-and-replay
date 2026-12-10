@@ -1,0 +1,137 @@
+# Brief
+
+The brief has two parts, both copied word for word. The repository's `README.md` begins with `<!-- scaffold:template-readme -->`, so it is Scaffold's own and not part of the brief.
+
+## Part 1: the owner's first message (2026-12-10)
+
+The message attached the file in Part 2 and said:
+
+> I've attached a project brief for `llm-record-and-replay` and would like to begin first session.
+
+## Part 2: the attached file, `Project brief LLM record-and-replay test harness.md`
+
+Copied byte for byte between the fences, including its escaped placeholder for an embedded diagram that the file does not contain.
+
+````markdown
+# Project brief: LLM record-and-replay test harness
+
+Dec 10, 2026 · @Edward Simpson-Fitzgibbon
+
+## Summary
+
+A Python test harness that records an LLM application's model and tool calls once, then replays them deterministically in CI. Teams can test prompt, model and code changes with no API spend and no flaky output. When a change alters behavior, the harness reports a structured diff (which tool calls changed, which outputs drifted in meaning) rather than a bare pass or fail on exact strings.
+
+**Problem.** LLM apps are non-deterministic and cost money to call, so most teams either skip tests or run live evals that are slow, costly and flaky. Generic HTTP recorders replay bytes but don't understand messages, tool calls or streaming, and they break on any prompt edit.
+
+## Goals and non-goals
+
+**Goals**
+
+- Deterministic, offline replay of recorded LLM and tool interactions inside pytest.
+- Assertions on behavior: tool-call sequence and arguments, schema validity, semantic similarity of text.
+- A readable diff when a re-record shows behavior changed.
+- Zero API calls in CI.
+
+**Non-goals**
+
+- A hosted eval platform, dashboard or leaderboard.
+- Benchmarking models. The harness tests your application, not the model.
+- Every provider at launch. v0.1 covers OpenAI-compatible APIs and the Anthropic Messages API.
+
+## Users and use cases
+
+| User | Use case |
+| --- | --- |
+| AI engineer building agents or RAG | Regression-test an agent's tool-use path the way unit tests cover ordinary code |
+| Reviewer on a pull request | Re-record after a prompt or model change, read the behavior diff, approve or reject |
+| Team evaluating a model upgrade | Re-record the suite against the new model and see exactly where behavior moved |
+| Anyone testing failure handling | Edit a cassette to inject a timeout, rate limit or malformed tool result |
+
+## MVP scope and features
+
+v0.1 is record, replay, behavioral assertions and the re-record diff. Everything else waits.
+
+| Feature | What it does | Phase |
+| --- | --- | --- |
+| Record mode | Intercepts SDK HTTP calls and writes readable cassette files, keyed by a normalized request | v0.1 |
+| Replay mode | Serves responses from cassettes and fails loudly on any unmatched request | v0.1 |
+| Request matching | Strips volatile fields (ids, timestamps) and matches on model, messages and tool definitions | v0.1 |
+| Streaming | Records SSE chunks and replays them with their original boundaries | v0.1 |
+| Behavioral assertions | `assert_tool_calls`, `assert_schema`, and `assert_semantic` using a local embedding model | v0.1 |
+| Re-record diff | `--rerecord` reports tool-sequence changes and text drift between old and new cassettes | v0.1 |
+| Secret redaction | Removes auth headers and configured fields before anything is written | v0.1 |
+| Fault injection | Cassette edits that simulate 429s, timeouts and malformed tool results | Later |
+| MCP tool-call recording | Records tool server traffic, not just model calls | Later |
+| TypeScript port | Vitest integration for Node apps | Later |
+
+## Architecture and tech stack
+
+One interceptor sits under the LLM SDK's HTTP client and switches between record and replay. Everything else reads from the cassette files it writes.
+
+&#91;embedded content: record and replay paths · 7 components\]
+
+CI runs only the replay path, so the Provider API box is never reached there.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Language | Python 3.12+ | Where most AI application code and test suites live |
+| Interception | Custom `httpx` transport | Both the OpenAI and Anthropic Python SDKs use httpx, so one hook covers both |
+| Test integration | pytest plugin with `--record-mode=none\|new\|all` | Familiar workflow; `none` is the CI default |
+| Cassette schema | Pydantic models, serialized to YAML or JSONL | Validated on load, readable in code review |
+| Semantic checks | Small local embedding model as an optional extra (fastembed or sentence-transformers) | No API calls; core install stays light |
+| Diff output | `rich` in the terminal, Markdown for PR comments | Readable both locally and in GitHub |
+| Packaging | `uv`, PyPI, MkDocs on GitHub Pages | Free and standard |
+
+## Zero-cost operations plan
+
+The running cost is $0 because CI never calls a provider. Recording is a rare, local, one-off action.
+
+- **CI replays only.** `--record-mode=none` is the default, and the test suite blocks network sockets so a stray live call fails the build.
+- **Recording is local and capped.** You re-record on demand with your own key; set a hard spend limit in each provider console.
+- **No paid models in assertions.** Semantic checks use a small local embedding model.
+- **Free distribution.** PyPI, GitHub Releases, GitHub Actions on a public repo, and a MkDocs site on GitHub Pages.
+- **Small maintenance surface.** Provider API changes are the main upkeep. Keep provider adapters thin and test against a pinned SDK version matrix.
+
+## Milestones
+
+Six weeks part-time to v0.1 on PyPI, then a week of dogfooding in Foundry.
+
+1. **Week 1:** Prior-art check; cassette format spec; httpx interceptor; record and replay for non-streaming OpenAI-compatible chat.
+2. **Week 2:** Request normalization and matcher; pytest plugin with record modes; Anthropic Messages API.
+3. **Week 3:** Streaming (SSE) record and replay; tool-call and schema assertions; secret redaction.
+4. **Week 4:** Semantic assertions on a local model; the re-record diff report in terminal and Markdown.
+5. **Week 5:** Example suite (a small RAG app and a tool-using agent, fully recorded); docs site; v0.1.0 on PyPI.
+6. **Week 6:** Wire into Foundry's test runs; publish a write-up on testing non-deterministic systems.
+
+## Success criteria and portfolio signals
+
+**v0.1 is done when:**
+
+- The example suite passes in CI with network sockets blocked.
+- Three consecutive replays produce identical results.
+- A deliberate prompt change, re-recorded, produces a diff a reviewer can read in under a minute.
+- Foundry's own tests run on it.
+
+**What a hiring manager sees:**
+
+- A published package with types, tests and CI.
+- A design doc in the repo explaining matching and diff decisions.
+- A README with a 60-second quickstart and a recording of the diff output.
+- A write-up showing you treat AI systems as software that needs testing.
+
+## Risks and open questions
+
+| Risk | Mitigation |
+| --- | --- |
+| Overlap with existing tools (HTTP recorders like vcrpy and pytest-recording; eval frameworks like promptfoo, DeepEval and Inspect) | Week-1 prior-art check. The differentiator is message- and tool-aware matching plus behavioral diffs, not recording itself |
+| Strict matching makes cassettes brittle | Pluggable matchers; unmatched-request errors show the nearest recorded entry |
+| Semantic thresholds feel arbitrary | Documented defaults, per-test overrides, the score printed on failure |
+| Secrets leak into committed cassettes | Redaction on by default, plus a pre-commit check that scans cassettes for key patterns |
+
+**Open questions**
+
+- Cassette format: YAML for readability, or JSONL for cleaner git diffs?
+- Python only for v0.1, or the TypeScript port alongside it?
+- Whether to build this before or after the proposed AI gateway.
+- Project name.
+````
