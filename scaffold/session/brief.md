@@ -135,3 +135,17 @@ Six weeks part-time to v0.1 on PyPI, then a week of dogfooding in Foundry.
 - Whether to build this before or after the proposed AI gateway.
 - Project name.
 ````
+
+## Questions and answers
+
+### 1. What `v1.0.0` means
+
+**Asked:** Your brief defines when v0.1 is done, but the roadmap runs to v1.0.0. What must be true for you to call llm-record-and-replay generally available (v1.0.0)?
+
+The options offered:
+
+- **Later features + stability (Recommended):** Everything in v0.1, plus fault injection and MCP tool-call recording, with the cassette format and public API frozen under semver. Python only; the TypeScript port comes after 1.0. Fault injection is one of your four named use cases, so 1.0 covers all of them.
+- **v0.1 scope, stabilised:** Only the v0.1 features, proven on Foundry and the example suite, with the cassette format and public API frozen under semver. Fault injection, MCP recording and the TypeScript port all come after 1.0.
+- **Everything, incl. TypeScript:** All three 'Later' rows ship before 1.0: fault injection, MCP tool-call recording and the Vitest port for Node apps. Roughly doubles the surface to build and maintain.
+
+**The owner chose:** "Later features + stability (Recommended)"
