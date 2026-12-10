@@ -149,3 +149,15 @@ The options offered:
 - **Everything, incl. TypeScript:** All three 'Later' rows ship before 1.0: fault injection, MCP tool-call recording and the Vitest port for Node apps. Roughly doubles the surface to build and maintain.
 
 **The owner chose:** "Later features + stability (Recommended)"
+
+### 2. License
+
+**Asked:** The brief says the package is published free on PyPI from a public repo, but names no license. Which license should llm-record-and-replay carry?
+
+The options offered:
+
+- **MIT (Recommended):** Short and permissive. The same license as pytest, vcrpy, pytest-recording and Pydantic, so it is what users of a Python testing library expect.
+- **Apache-2.0:** Permissive, with an explicit patent grant and a requirement to state changes. Common for company-backed projects; slightly more ceremony for contributors.
+- **BSD-3-Clause:** Permissive like MIT, plus a clause against using your name to endorse derived products. The license httpx uses.
+
+**The owner chose:** "MIT (Recommended)"
