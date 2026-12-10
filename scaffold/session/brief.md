@@ -181,3 +181,16 @@ The first playback was presented after question 2. The owner did not confirm it;
 **On the assumption** "Foundry is your own Python project that calls an OpenAI-compatible or Anthropic API through the official SDKs. If it goes through something else (LiteLLM, LangChain, a non-httpx client), tell me, because that changes the interception design":
 
 > Foundry is an old, abandoned project. Masterwork would be the successor to that project, but I'm open to reopening Foundry as a right-sized solution for this. I'm also interested in aligning with industry standards, so if something like LangChain would be a stronger portfolio/resume signal than the OpenAI/Anthropic SDKs we should adopt that.
+
+### 4. The roles the owner is targeting
+
+**Asked:** You want the stack to favour the stronger portfolio signal for the roles you're targeting. Which roles are those?
+
+The options offered, more than one allowed:
+
+- **AI / LLM application engineer:** Builds agents, RAG and LLM features inside products. The signal is fluency with the SDKs and frameworks production apps use, plus evals and testing.
+- **AI platform / LLMOps engineer:** Builds the tooling other AI teams depend on: evals, CI, observability, gateways. The signal is infrastructure, reliability and developer tooling.
+- **Forward-deployed / solutions:** Builds on model APIs with or for customers. The signal is breadth across providers and frameworks, and shipping working systems quickly.
+- **ML engineer:** Trains, fine-tunes and serves models. The signal is on the model side, which this project touches only lightly.
+
+**The owner chose:** "AI / LLM application engineer,Forward-deployed / solutions"
