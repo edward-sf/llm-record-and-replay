@@ -1,6 +1,6 @@
 # ADR-0001: A pytest plugin layered on VCR.py
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Decision makers:** `edward-sf` (owner)
 
