@@ -30,8 +30,11 @@ llm_recording = "pytest_llm_recording.plugin"
 
 [dependency-groups]
 dev = [
+    "anthropic>=2.20.0",
+    "anyio>=4.16.0",
     "coverage>=7.18.0",
     "mypy>=2.4.1",
+    "openai>=3.66.0",
     "pip-audit>=2.10.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

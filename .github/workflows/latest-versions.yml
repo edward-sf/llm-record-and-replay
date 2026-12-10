@@ -1,0 +1,43 @@
+name: Latest versions
+
+# ADR-0001 depends on how VCR.py patches the HTTP client the provider SDKs use.
+# This replays the committed cassettes against the newest release of each, so a
+# release that breaks replay is seen here before a user meets it. It only
+# replays: it holds no API key, and pytest blocks the network.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay against the latest releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # httpx2 is the transport VCR.py patches under both SDKs, so it moves too.
+      - name: Upgrade the recorder, the SDKs and their HTTP client in the lock
+        run: >
+          uv lock
+          --upgrade-package vcrpy
+          --upgrade-package pytest-recording
+          --upgrade-package openai
+          --upgrade-package anthropic
+          --upgrade-package httpx2
+
+      - name: Show the versions under test
+        run: uv tree --depth 0 --package vcrpy --package pytest-recording --package openai --package anthropic --package httpx2
+
+      - name: Replay the SDK cassettes three times and compare the results
+        run: make replay

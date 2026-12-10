@@ -52,6 +52,7 @@ The stack is Python 3.11+, `uv`, hatchling, `ruff`, `mypy` in strict mode and `p
   - `make lint`: `ruff format --check` and `ruff check`. `make format` applies the formatting and the safe fixes.
   - `make typecheck`: `mypy` in strict mode over `src` and `tests`.
   - `make test`: `pytest` under `coverage`, with `--strict-config`, `--strict-markers` and the network blocked.
+  - `make replay`: replays the provider SDK cassettes three times with `--record-mode=none` and fails unless the three results are identical.
   - `make build`: `uv build`, then a check that the built wheel registers the plugin in an empty environment.
   - `make audit`: `pip-audit` against the locked dependencies.
   - `make lint-workflows`: `actionlint` and `zizmor` over `.github`. Run it after changing a workflow; it needs `actionlint` on the `PATH`.
