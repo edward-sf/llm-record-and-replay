@@ -2,7 +2,7 @@
 
 Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** pre-release, and there is no code yet. This repository holds the product specification, the stack decision and the roadmap. `v0.1.0` is the first phase, and none of the capabilities below is available.
+> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and an empty package scaffold. `v0.1.0` is the first phase, and none of the capabilities below is available.
 
 ## Why It Exists
 

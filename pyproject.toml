@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pytest-llm-recording"
+version = "0.0.0"
+description = "Record an LLM application's model and tool calls once, then replay them offline in pytest."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Framework :: Pytest",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pytest-recording>=0.15.0",
+    "vcrpy>=9.4.2",
+]
+
+[project.urls]
+Repository = "https://github.com/edward-sf/pytest-llm-recording"
+
+[project.entry-points.pytest11]
+llm_recording = "pytest_llm_recording.plugin"
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+    "mypy>=2.4.1",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "zizmor>=1.33.1",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+# --block-network is pytest-recording's socket block: no test may reach the network.
+addopts = ["--strict-config", "--strict-markers", "--block-network"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["pytest_llm_recording"]
+
+[tool.coverage.report]
+show_missing = true
