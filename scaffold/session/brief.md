@@ -194,3 +194,68 @@ The options offered, more than one allowed:
 - **ML engineer:** Trains, fine-tunes and serves models. The signal is on the model side, which this project touches only lightly.
 
 **The owner chose:** "AI / LLM application engineer,Forward-deployed / solutions"
+
+## The playback as the owner confirmed it
+
+This is the first playback with the owner's corrections folded in. Each assumption is labelled; the owner read them and corrected none.
+
+### 1. Product statement
+
+`llm-record-and-replay` (a working title: the brief lists the project name as an open question) is a test harness that records an LLM application's model and tool calls once and replays them deterministically and offline in CI, run from the application's ordinary test suite.
+
+- **Who it is for:** AI engineers building agents or RAG apps, reviewers reading a pull request that changes a prompt or model, and teams evaluating a model upgrade.
+- **Why it should exist:** LLM apps are non-deterministic and cost money to call, so most teams either skip tests or run live evals that are slow, costly and flaky.
+- **What makes it distinct:** generic HTTP recorders replay bytes and break on any prompt edit. This one matches on model, messages and tool definitions, asserts on behaviour, and reports a structured diff when a re-record changes behaviour. It tests the application, not the model.
+- **Second purpose:** it is a portfolio and resume signal for the roles the owner is targeting, AI / LLM application engineer and forward-deployed / solutions.
+
+### 2. What `v1.0.0` means
+
+- A team installs it, records their LLM app's model and tool interactions once, and runs that suite in CI with the network blocked and no API spend, getting the same result on every run.
+- When a prompt, model or code change alters behaviour, a re-record tells a reviewer what changed in tool calls and in the meaning of outputs, not just pass or fail on exact strings.
+- The recording format and public API are stable under semver, so a recording made on 1.0 replays on any 1.x.
+- *Assumption:* it is proven on at least one real application beyond its own examples. Which one is open: a reopened Foundry, Masterwork, or something else.
+
+Which features land before 1.0, and in what order, is decided at the roadmap stage from the product description and the research. The brief's feature table, phases and six-week plan are input, not commitments.
+
+### 3. Constraints
+
+Fixed, from the owner's words:
+
+- Zero model API calls in CI and a $0 running cost.
+- No paid models in assertions; semantic checks run locally.
+- Secrets are redacted by default before anything is written.
+- Free distribution from a public repository.
+
+Open, for research to test:
+
+- **Language and test runner.** Python is the owner's preference, for familiarity and popularity, but not a requirement.
+- **What it integrates with first.** The OpenAI and Anthropic SDKs, a framework such as LangChain, or both. They may not be exclusive: a harness that intercepts beneath the SDKs may cover frameworks built on them, which research checks.
+- **Everything in the brief's stack table.** The interception point, the cassette schema and format, the embedding library, terminal output, packaging and the docs site.
+
+Research weighs each option on two criteria: whether it solves the core requirement, and whether it matches industry standards for the owner's two target roles.
+
+### 4. Distribution and license
+
+- Published on the chosen ecosystem's public package registry (PyPI if Python), source in the public GitHub repository, docs on a free static site.
+- MIT license.
+- *Assumption:* the owner is the only reviewer, so pull requests need zero approvals.
+
+### 5. Non-goals
+
+- A hosted eval platform, dashboard or leaderboard.
+- Benchmarking models.
+- Every provider at launch.
+- The AI gateway: not part of this project and not a dependency.
+
+### Assumptions the owner read and did not correct
+
+- **The answer to question 1 is a hypothesis, not a commitment.** The owner chose fault injection and MCP recording before 1.0 and a second-language port after. The roadmap starts from that and may move it.
+- **Signal against fit.** Where the stronger portfolio signal and the better technical fit point to different choices, the trade-off is shown to the owner at Gate 1 for them to decide.
+- **Reviewers.** The owner is the only reviewer.
+- **A real application.** 1.0 is proven on at least one real application beyond the harness's own examples.
+
+## Confirmation
+
+The owner replied to the revised playback, on 2026-12-10:
+
+> Yes, that's it
