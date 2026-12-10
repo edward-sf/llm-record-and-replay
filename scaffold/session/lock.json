@@ -1,0 +1,174 @@
+{
+  "milestone": 1,
+  "issues": {
+    "v0.1.0": {
+      "number": 1,
+      "id": 6928024962
+    },
+    "scaffold": {
+      "number": 2,
+      "id": 6928025311
+    },
+    "prove-streamed-replay": {
+      "number": 3,
+      "id": 6928025602
+    },
+    "replay-guard": {
+      "number": 4,
+      "id": 6928025958
+    },
+    "cassette-serializer": {
+      "number": 5,
+      "id": 6928026258
+    },
+    "publish-package": {
+      "number": 6,
+      "id": 6928026598
+    },
+    "v0.2.0": {
+      "number": 7,
+      "id": 6928026867
+    },
+    "match-json-body": {
+      "number": 8,
+      "id": 6928027331
+    },
+    "normalise-requests": {
+      "number": 9,
+      "id": 6928027964
+    },
+    "redact-on-write": {
+      "number": 10,
+      "id": 6928028284
+    },
+    "fail-unplayed": {
+      "number": 11,
+      "id": 6928028602
+    },
+    "scan-cassettes": {
+      "number": 12,
+      "id": 6928028951
+    },
+    "v0.3.0": {
+      "number": 13,
+      "id": 6928029291
+    },
+    "read-openai-chat": {
+      "number": 14,
+      "id": 6928029649
+    },
+    "read-openai-responses": {
+      "number": 15,
+      "id": 6928029984
+    },
+    "read-anthropic": {
+      "number": 16,
+      "id": 6928030274
+    },
+    "assert-tool-calls": {
+      "number": 17,
+      "id": 6928030632
+    },
+    "assert-schema": {
+      "number": 18,
+      "id": 6928031012
+    },
+    "assert-semantic": {
+      "number": 19,
+      "id": 6928031407
+    },
+    "v0.4.0": {
+      "number": 20,
+      "id": 6928031725
+    },
+    "example-agent": {
+      "number": 21,
+      "id": 6928032093
+    },
+    "example-rag": {
+      "number": 22,
+      "id": 6928032379
+    },
+    "docs-site": {
+      "number": 23,
+      "id": 6928032668
+    },
+    "adoption-guide": {
+      "number": 24,
+      "id": 6928033016
+    },
+    "v0.5.0": {
+      "number": 25,
+      "id": 6928033339
+    },
+    "diff-cassettes": {
+      "number": 26,
+      "id": 6928033733
+    },
+    "diff-report": {
+      "number": 27,
+      "id": 6928034062
+    },
+    "rerecord-guide": {
+      "number": 28,
+      "id": 6928034446
+    },
+    "design-document": {
+      "number": 29,
+      "id": 6928034752
+    },
+    "v0.6.0": {
+      "number": 30,
+      "id": 6928035136
+    },
+    "fault-cassettes": {
+      "number": 31,
+      "id": 6928035545
+    },
+    "fault-timeout": {
+      "number": 32,
+      "id": 6928035856
+    },
+    "v0.7.0": {
+      "number": 33,
+      "id": 6928036264
+    },
+    "record-mcp": {
+      "number": 34,
+      "id": 6928036578
+    },
+    "read-mcp": {
+      "number": 35,
+      "id": 6928036934
+    },
+    "v0.8.0": {
+      "number": 36,
+      "id": 6928037219
+    },
+    "dogfood": {
+      "number": 37,
+      "id": 6928037536
+    },
+    "v1.0.0": {
+      "number": 38,
+      "id": 6928037929
+    },
+    "freeze-contract": {
+      "number": 39,
+      "id": 6928038247
+    },
+    "review-guarantees": {
+      "number": 40,
+      "id": 6928038525
+    },
+    "write-up": {
+      "number": 41,
+      "id": 6928038839
+    },
+    "release-v1": {
+      "number": 42,
+      "id": 6928039179
+    }
+  },
+  "pr": null
+}
