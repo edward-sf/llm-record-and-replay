@@ -161,3 +161,23 @@ The options offered:
 - **BSD-3-Clause:** Permissive like MIT, plus a clause against using your name to endorse derived products. The license httpx uses.
 
 **The owner chose:** "MIT (Recommended)"
+
+### 3. The owner's corrections to the first playback
+
+The first playback was presented after question 2. The owner did not confirm it; they replied to four parts of it. Each reply is quoted word for word.
+
+**On "What `v1.0.0` means"**, which listed the brief's v0.1 features, then fault injection, MCP tool-call recording, a frozen cassette format and public API, and the brief's v0.1 "done when" criteria carried into 1.0:
+
+> We shouldn't hold ourselves to the roadmap proposed in the brief. We should instead create our own based on the product description and domain research.
+
+**On "Constraints"**, which listed Python inside pytest as fixed, along with zero API calls in CI, no paid models in assertions, OpenAI-compatible and Anthropic APIs first, secret redaction by default and Python only until 1.0, and listed the rest of the brief's stack as open:
+
+> Python is a good option given my familiarity and its popularity, but the tech stack should be open to change based on our research.
+
+**On the assumption** "You are building this now, before the AI gateway, and the gateway is not a dependency":
+
+> AI Gateway is a proposed project. At this time, it's unlikely to be built given the cost and its misalignment with the roles I'm targeting.
+
+**On the assumption** "Foundry is your own Python project that calls an OpenAI-compatible or Anthropic API through the official SDKs. If it goes through something else (LiteLLM, LangChain, a non-httpx client), tell me, because that changes the interception design":
+
+> Foundry is an old, abandoned project. Masterwork would be the successor to that project, but I'm open to reopening Foundry as a right-sized solution for this. I'm also interested in aligning with industry standards, so if something like LangChain would be a stronger portfolio/resume signal than the OpenAI/Anthropic SDKs we should adopt that.
