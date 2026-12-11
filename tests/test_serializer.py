@@ -149,6 +149,10 @@ def test_a_streamed_body_is_one_block_for_each_event() -> None:
         ('{"reply":"un"}\n', "application/json", "text"),
         ('{"cut off":', "application/json", "text"),
         ("[" * 100_000, "application/json", "text"),
+        ("[" * 100_000 + "]" * 100_000, "application/json", "text"),
+        # One level deeper than is stored as data, and the deepest that is.
+        ("[" * 101 + "]" * 101, "application/json", "text"),
+        ('{"a":' * 99 + "[]" + "}" * 99, "application/json", "json"),
         (STREAM, "text/event-stream", "events"),
         ("\n\n", "text/event-stream", "events"),
         # A stream that does not end with a blank line, or uses other line endings.
@@ -187,6 +191,12 @@ def test_a_json_body_is_stored_as_data() -> None:
     }
 
 
+def test_the_text_does_not_depend_on_two_values_being_one_object() -> None:
+    cassette, shared = recording("un"), ["one list, used twice"]
+    cassette["interactions"][0]["response"]["headers"] = {"a": shared, "b": shared}
+    assert "&id" not in serializer.serialize(cassette)
+
+
 def test_a_request_without_a_body_and_extra_fields_are_kept() -> None:
     cassette = recording("un", asked=None)
     cassette["interactions"][0]["response"]["url"] = "https://api.example.test/"
@@ -204,6 +214,10 @@ def test_a_request_without_a_body_and_extra_fields_are_kept() -> None:
         lambda cassette: cassette.update(metadata={"key": Path("planted-key")}),
         # A tuple is written as a list, so it would be read back as one.
         lambda cassette: cassette.update(metadata={"key": ("planted-key",)}),
+        # Nested more deeply than PyYAML can write, on any supported Python.
+        lambda cassette: cassette.update(
+            metadata=json.loads("[" * 900 + '"planted-key"' + "]" * 900)
+        ),
         lambda cassette: cassette["interactions"][0]["response"]["headers"].update(
             {"x-api-key": [b"planted-key"]}
         ),
@@ -245,14 +259,19 @@ def request(document: dict[str, Any]) -> dict[str, Any]:
         ("interactions: []\nversion: 1\n", "it has no format_version"),
         ("format_version: 2\ninteractions: []\n", "its format_version is not 1"),
         ("format_version: 1\ninteractions: planted-key\n", "the cassette must have"),
-        ("format_version: 1\n key: [planted-key\n", "line 2 is not plain YAML data"),
+        ("format_version: 1\n key: [planted-key\n", "line 2 is not YAML that a safe"),
+        # A value meant as text that YAML reads as an alias or as a tag.
+        ("format_version: 1\nkey: *planted-key\n", "line 2 is not YAML that a safe"),
+        ("format_version: 1\nkey: !planted-key x\n", "line 2 is not YAML that a safe"),
+        ("format_version: 1.0\ninteractions: []\n", "its format_version is not 1"),
+        ("format_version: true\ninteractions: []\n", "its format_version is not 1"),
+        ("format_version: 1\nkey: " + "[" * 2000 + "\n", "it is not YAML that a safe"),
         ("format_version: 1\nkey: \x00planted-key\n", "it is not YAML that a safe"),
         ("format_version: 1\n2026-99-99: planted-key\n", "it is not YAML that a safe"),
         (
             "format_version: 1\ninteractions:\n- !!python/object/apply:os.system\n"
             "  - planted-key\n",
-            "line 3 is not plain YAML data: could not determine a constructor for "
-            "the tag 'tag:yaml.org,2002:python/object/apply:os.system'",
+            "line 3 has a Python object tag. A cassette is read with a safe load",
         ),
         (
             edited(lambda d: d["interactions"].append("planted-key")),
@@ -284,11 +303,19 @@ def request(document: dict[str, Any]) -> dict[str, Any]:
         ),
         (
             edited(lambda d: response(d).update(headers={"retry-after": 5})),
-            "each header of response 1 must be a list of text values",
+            "each header of response 1 must be a name with a list of text values",
         ),
         (
             edited(lambda d: response(d).update(headers={"x-api-key": [5]})),
-            "each header of response 1 must be a list of text values",
+            "each header of response 1 must be a name with a list of text values",
+        ),
+        (
+            edited(lambda d: response(d).update(headers={5: ["planted-key"]})),
+            "each header of response 1 must be a name with a list of text values",
+        ),
+        (
+            edited(lambda d: response(d)["status"].update(code=True)),
+            "the status of response 1 must have a code that is a whole number",
         ),
         (
             edited(lambda d: response(d).pop("body")),
@@ -385,6 +412,16 @@ def test_a_refused_write_names_the_file_and_leaves_it_alone(tmp_path: Path) -> N
     assert path.read_text() == "as it was"
 
 
+def test_a_cassette_that_is_not_utf8_is_refused_by_name(tmp_path: Path) -> None:
+    from pytest_recording._vcr import CombinedPersister
+
+    path = tmp_path / "exchange.yaml"
+    path.write_bytes(b"format_version: 1\nkey: planted-key-\xe9\n")
+    with pytest.raises(CassetteError) as refusal:
+        CassetteFiles(CombinedPersister([])).load_cassette(str(path), serializer)
+    assert str(refusal.value) == f"Cannot load the cassette {path}: it is not UTF-8."
+
+
 BODIES = {
     "/json": INDENTED.encode(),
     "/stream": STREAM.encode(),
@@ -434,7 +471,7 @@ class Handler(BaseHTTPRequestHandler):
         assert isinstance(self.server, Provider)
         self.server.hits += 1
         self.rfile.read(int(self.headers["content-length"]))
-        body = BODIES[self.path]
+        body = BODIES[self.path.partition("?")[0]]
         self.send_response(200)
         self.send_header("content-type", CONTENT_TYPES.get(self.path, "text/plain"))
         if self.path == "/gzip":
@@ -487,6 +524,35 @@ def test_a_recording_replays_the_bytes_it_recorded(
     assert cassette.read_bytes() == written
 
 
+def test_a_refused_write_shows_nothing_of_the_recording(
+    pytester: pytest.Pytester, provider: Provider
+) -> None:
+    app = APP.replace("PORT", str(provider.server_port)).replace("BODIES", "{}")
+    pytester.makepyfile(
+        test_app=app
+        + """
+@pytest.mark.vcr
+def test_refused(vcr):
+    assert send_sync("/json?api_key=planted-key").status_code == 200
+    # A tuple is written as a list, so the recording would not read back the same.
+    vcr.get_metadata("recorded_by", ("someone",))
+"""
+    )
+
+    result = pytester.runpytest("--record-mode=once", "-k", "test_refused")
+
+    result.assert_outcomes(passed=1, errors=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*CassetteError: Cannot write the cassette *test_refused.yaml: the "
+            "recording would not read back as it was made."
+        ]
+    )
+    shown = result.stdout.str()
+    assert "planted-key" not in shown and "un, deux" not in shown
+    assert not (pytester.path / "cassettes").exists()
+
+
 @pytest.mark.parametrize("mode", ["none", "new_episodes"])
 def test_a_python_object_tag_is_refused_and_builds_nothing(
     mode: str, pytester: pytest.Pytester
@@ -520,10 +586,9 @@ def test_a_python_object_tag_is_refused_and_builds_nothing(
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(
         [
-            "*CassetteError: Cannot load the cassette *test_exchange.yaml: line 3 is "
-            "not plain YAML data: could not determine a constructor for the tag "
-            "'tag:yaml.org,2002:python/object/apply:os.mkdir'. A cassette is read "
-            "with a safe load, which builds no Python object."
+            "*CassetteError: Cannot load the cassette *test_exchange.yaml: line 3 has "
+            "a Python object tag. A cassette is read with a safe load, which builds "
+            "no Python object."
         ]
     )
     assert not made.exists()

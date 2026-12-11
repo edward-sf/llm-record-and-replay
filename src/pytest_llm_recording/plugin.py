@@ -53,8 +53,9 @@ def pytest_configure(config: pytest.Config) -> None:
         config.option.allowed_hosts = ",".join(hosts)
 
 
-# First, so that a serializer a team registers in its own hook replaces this one, and
-# the warning below says so, instead of this one silently replacing theirs.
+# Before an ordinary hook, so that a serializer a team registers in its own hook
+# replaces this one and the warning below says so. A team hook that also asks to run
+# first runs before this one, and this serializer then replaces theirs.
 @pytest.hookimpl(tryfirst=True)
 def pytest_recording_configure(vcr: Any) -> None:
     from . import serializer

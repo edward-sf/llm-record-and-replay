@@ -9,7 +9,7 @@ VCR.py is given this module as its serializer, and ``CassetteFiles`` as its pers
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import yaml
 from vcr.serialize import (  # type: ignore[import-untyped]
@@ -33,12 +33,19 @@ _LAYOUTS: dict[str, Callable[[Any], str]] = {
     # What OpenAI answers with when the response is not streamed.
     "indented": lambda value: json.dumps(value, ensure_ascii=False, indent=2) + "\n",
 }
+# JSON nested more deeply is stored as text. PyYAML recurses once for each level, and
+# a fixed bound keeps the choice the same whatever the recursion limit of the Python.
+_MAX_DEPTH = 100
 _BODY_KINDS = {"json", "events", "text", "bytes"}
 _YAML_NAMES = {dict: "a mapping", list: "a list", str: "text", int: "a whole number"}
 
 
 class _Dumper(yaml.SafeDumper):
     """A safe dumper that writes text as a block wherever a block reads better."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        # No anchors: the text must not depend on two values being one object.
+        return True
 
 
 class _Block(str):
@@ -92,13 +99,15 @@ def serialize(cassette_dict: dict[str, Any]) -> str:
             sort_keys=False,
             width=float("inf"),
         )
+        written = deserialize(text)
     except yaml.YAMLError:
         # PyYAML's message prints the value it refused, so it is not repeated.
         raise CassetteError(
             "the recording holds a value that is not plain data"
         ) from None
+    except RecursionError:
+        raise CassetteError("the recording is nested too deeply to store") from None
     # Refuse a recording that would replay differently, whatever the cause.
-    written = deserialize(text)
     if any(written.get(key) != cassette_dict.get(key) for key in _CHECKED):
         raise CassetteError("the recording would not read back as it was made")
     return text
@@ -112,22 +121,25 @@ def deserialize(cassette_string: str) -> dict[str, Any]:
     try:
         document = yaml.safe_load(cassette_string)
     except yaml.MarkedYAMLError as error:
-        # Only the line number and PyYAML's reason: never a line of the file.
+        # Only the line number: PyYAML's reason can repeat a tag or an alias, and a
+        # value that was meant to be text can start with the mark of either.
         line = error.problem_mark.line + 1 if error.problem_mark else "?"
-        raise CassetteError(
-            f"line {line} is not plain YAML data: {error.problem}. A cassette is "
-            "read with a safe load, which builds no Python object"
-        ) from None
-    except (yaml.YAMLError, ValueError):
-        # A character YAML does not allow, or a date or a number that is not one.
-        # Neither message is repeated, because each can print what it refused.
-        raise CassetteError("it is not YAML that a safe load can read") from None
+        if "tag:yaml.org,2002:python/" in (error.problem or ""):
+            raise CassetteError(
+                f"line {line} has a Python object tag. A cassette is read with a "
+                "safe load, which builds no Python object"
+            ) from None
+        raise CassetteError(f"line {line} is not YAML that a safe load reads") from None
+    except (yaml.YAMLError, ValueError, RecursionError):
+        # A character YAML does not allow, a date or a number that is not one, or
+        # nesting too deep to read. No message is repeated: each can print a value.
+        raise CassetteError("it is not YAML that a safe load reads") from None
     if not isinstance(document, dict) or "format_version" not in document:
         raise CassetteError(
             "it has no format_version, so pytest-llm-recording did not write it. "
             "Record it again with --record-mode=rewrite"
         )
-    if document["format_version"] != FORMAT_VERSION:
+    if repr(document["format_version"]) != repr(FORMAT_VERSION):
         raise CassetteError(
             f"its format_version is not {FORMAT_VERSION}, the only format this "
             "release of pytest-llm-recording reads"
@@ -178,13 +190,16 @@ def _encode_body(body: Any, headers: dict[str, list[str]]) -> dict[str, Any] | N
     if body[:1] in ("{", "["):
         try:
             value = json.loads(body)
+            layouts = [
+                name
+                for name, write in _LAYOUTS.items()
+                if not _is_deeper(value, _MAX_DEPTH) and write(value) == body
+            ]
         except (ValueError, RecursionError):
-            pass
-        else:
-            for layout, write in _LAYOUTS.items():
-                if write(value) == body:
-                    named = {} if layout == "compact" else {"layout": layout}
-                    return {"json": value, **named}
+            layouts = []
+        if layouts:
+            named = {} if layouts[0] == "compact" else {"layout": layouts[0]}
+            return {"json": value, **named}
     is_stream = any(
         name.lower() == "content-type" and "text/event-stream" in " ".join(values)
         for name, values in headers.items()
@@ -192,6 +207,20 @@ def _encode_body(body: Any, headers: dict[str, list[str]]) -> dict[str, Any] | N
     if is_stream and body.endswith("\n\n"):
         return {"events": [_Block(event) for event in body[:-2].split("\n\n")]}
     return {"text": _Block(body)}
+
+
+def _is_deeper(value: Any, depth: int) -> bool:
+    level = [value]
+    for _ in range(depth):
+        level = [
+            child
+            for item in level
+            if isinstance(item, (dict, list))
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+        if not level:
+            return False
+    return True
 
 
 def _decode_body(body: Any, where: str, optional: bool = False) -> str | bytes | None:
@@ -228,23 +257,31 @@ def _decode_body(body: Any, where: str, optional: bool = False) -> str | bytes |
 
 def _headers(part: dict[str, Any], where: str) -> dict[str, list[str]]:
     headers: dict[str, list[str]] = _field(part, "headers", dict, where)
-    for values in headers.values():
+    for name, values in headers.items():
         if not isinstance(values, list) or not all(
-            isinstance(value, str) for value in values
+            isinstance(value, str) for value in [name, *values]
         ):
             raise CassetteError(
-                f"each header of {where} must be a list of text values, so quote a "
-                "number"
+                f"each header of {where} must be a name with a list of text values, "
+                "and a number among them needs quotes"
             )
     return headers
 
 
 def _field(mapping: Any, key: str, kind: type, where: str) -> Any:
     """Return a field of a cassette, or say where it is missing or of the wrong kind."""
-    if not isinstance(mapping, dict) or not isinstance(mapping.get(key), kind):
+    found = mapping.get(key) if isinstance(mapping, dict) else None
+    # YAML's true and false are whole numbers to Python, and no field is either.
+    if not isinstance(found, kind) or isinstance(found, bool):
         name = _YAML_NAMES.get(kind, "binary data")
         raise CassetteError(f"{where} must have a {key} that is {name}")
-    return mapping[key]
+    return found
+
+
+def _refuse(action: str, paths: str, reason: str) -> NoReturn:
+    # Raised from here so that the frame pytest prints the arguments of holds the
+    # path and the reason, and not the recording or the text of the file.
+    raise CassetteError(f"Cannot {action} the cassette {paths}: {reason}.") from None
 
 
 class CassetteFiles:
@@ -258,14 +295,16 @@ class CassetteFiles:
         self._inner = inner
 
     def load_cassette(self, cassette_path: Any, serializer: Any) -> Any:
+        # shortcut: names every file the test loads, not the one at fault,
+        # because pytest-recording reads the cassettes a mark adds itself.
+        paths = [cassette_path, *getattr(self._inner, "extra_paths", [])]
+        names = " or ".join(str(path) for path in paths)
         try:
             return self._inner.load_cassette(cassette_path, serializer)
         except CassetteError as error:
-            # shortcut: names every file the test loads, not the one at fault,
-            # because pytest-recording reads the cassettes a mark adds itself.
-            paths = [cassette_path, *getattr(self._inner, "extra_paths", [])]
-            names = " or ".join(str(path) for path in paths)
-            raise CassetteError(f"Cannot load the cassette {names}: {error}.") from None
+            _refuse("load", names, str(error))
+        except UnicodeDecodeError:
+            _refuse("load", names, "it is not UTF-8")
 
     def save_cassette(
         self, cassette_path: Any, cassette_dict: dict[str, Any], serializer: Any
@@ -274,9 +313,7 @@ class CassetteFiles:
             # Serialized before the file is opened, so a refusal leaves it untouched.
             text = _serialize_with(cassette_dict, serializer)
         except CassetteError as error:
-            raise CassetteError(
-                f"Cannot write the cassette {cassette_path}: {error}."
-            ) from None
+            _refuse("write", str(cassette_path), str(error))
         path = Path(cassette_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
