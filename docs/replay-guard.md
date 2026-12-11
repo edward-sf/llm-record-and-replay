@@ -20,7 +20,7 @@ The block does not cover:
 - **Connectionless UDP.** `sendto` on a socket that was never connected is not blocked.
 - **DNS lookups.** A host name is still resolved; it is the connection that fails.
 - **A subprocess.** The block lives in the test process.
-- **A connection the application gives up on quietly.** A blocked connection raises an error. If the application catches it, the network is still not reached, but the test is not failed for it. Only a request that reaches VCR.py and has no recording fails the test whatever the application does, as the next section describes.
+- **A connection the application gives up on quietly.** A blocked connection raises an error. If the application catches it, the network is still not reached, but the test is not failed for it. The Anthropic SDK, for one, turns the error into its own `APIConnectionError`, which an application may catch in order to fall back; the OpenAI SDK lets it through unchanged. Only a request that reaches VCR.py and has no recording fails the test whatever the application does, as the next section describes.
 
 ### Allowing a local service
 
@@ -63,6 +63,6 @@ Record the request with --record-mode=new_episodes, or record the test again wit
 
 Three limits apply:
 
-- **VCR.py's own error is not the guard's report.** When the application does not catch the error, pytest prints it. It contains the URL with its query string and the start of the body, and the header values when `headers` is in `match_on`. The OpenAI and Anthropic APIs carry their key in a header, and headers are not matched on by default.
-- **Only the `vcr` mark's cassette is watched.** A cassette opened by calling `vcr.use_cassette` directly is not.
+- **VCR.py's own error is not the guard's report.** When the application does not catch the error, pytest prints it. It contains the URL with its query string, the start of the body when the body is matched on, and the header values when `headers` is matched on. VCR.py's `filter_query_parameters` and `filter_post_data_parameters` do not change that, because they apply to what is recorded and not to this error. A key that a provider takes in the URL or the body therefore appears in the error on a machine that holds the real key. The OpenAI and Anthropic APIs carry their key in a header, which is not printed by default. Replay needs no real key, so CI should hold none.
+- **Only the `vcr` mark's cassette is watched.** A cassette opened by calling `vcr.use_cassette` directly is not. This follows `pytest-recording`, which manages the mark's cassette and no other.
 - **The report shows the body difference as VCR.py computes it.** The plugin's own matcher, which will name the differing field, is a later sub-issue.
