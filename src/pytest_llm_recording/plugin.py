@@ -3,8 +3,13 @@
 It holds the replay guard, which keeps guarantee 1: replay never reaches the network.
 The guard patches nothing that carries HTTP. It turns on the block pytest-recording
 ships, and it reads what VCR.py refused to play from the test's own cassette.
+
+It also gives VCR.py the serializer that owns the cassette format. That module is
+imported only for a test that has a cassette, because it imports VCR.py, which takes
+a third of a second that a run without cassettes should not pay.
 """
 
+import warnings
 from collections.abc import Generator, Iterator
 from typing import Any
 
@@ -26,6 +31,10 @@ _Miss = tuple[Any, list[tuple[Any, list[str], list[tuple[str, str | None]]]]]
 _GUARD = pytest.StashKey[tuple[Any, list[_Miss]]]()
 
 
+class SerializerReplacedWarning(pytest.PytestWarning):
+    """A test's cassette is not read and written by this plugin's serializer."""
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.getgroup("llm-recording").addoption(
         "--allow-loopback",
@@ -44,6 +53,17 @@ def pytest_configure(config: pytest.Config) -> None:
         config.option.allowed_hosts = ",".join(hosts)
 
 
+# Before an ordinary hook, so that a serializer a team registers in its own hook
+# replaces this one and the warning below says so. A team hook that also asks to run
+# first runs before this one, and this serializer then replaces theirs.
+@pytest.hookimpl(tryfirst=True)
+def pytest_recording_configure(vcr: Any) -> None:
+    from . import serializer
+
+    vcr.register_serializer("yaml", serializer)
+    vcr.register_persister(serializer.CassetteFiles(vcr.persister))
+
+
 @pytest.fixture(autouse=True)
 def _llm_recording_guard(
     request: pytest.FixtureRequest, vcr: Any, monkeypatch: pytest.MonkeyPatch
@@ -52,6 +72,23 @@ def _llm_recording_guard(
     if vcr is None:  # The test is not marked `vcr`, so it has no cassette.
         yield
         return
+    from . import serializer
+
+    # A `serializer` or a `persister` in the test's `vcr_config` or mark replaces the
+    # plugin's without a word.
+    # shortcut: VCR.py exposes neither attribute, so a release that renames one ends
+    # this warning and not the test. Read a public name when VCR.py offers one.
+    used = getattr(vcr, "_serializer", serializer)
+    files = getattr(vcr, "_persister", None)
+    if used is not serializer or not isinstance(files, serializer.CassetteFiles | None):
+        warnings.warn(
+            SerializerReplacedWarning(
+                "The configuration of this test replaces the serializer or the "
+                "persister of pytest-llm-recording, so its cassette format does not "
+                f"apply to {vcr.path}."
+            ),
+            stacklevel=1,
+        )
     misses: list[_Miss] = []
     find = vcr.find_requests_with_most_matches
 

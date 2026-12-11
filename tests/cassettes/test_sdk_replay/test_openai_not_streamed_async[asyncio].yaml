@@ -1,31 +1,53 @@
+format_version: 1
 interactions:
 - request:
-    body: '{"model":"gpt-5.4-mini","messages":[{"role":"user","content":"Count from
-      one to five in words, separated by commas."}],"max_completion_tokens":64}'
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
     headers:
       accept:
       - application/json
       content-type:
       - application/json
-    method: POST
-    uri: https://api.openai.com/v1/chat/completions
-  response:
     body:
-      string: "{\n  \"id\": \"chatcmpl-EtgA8IqNYyOKeJc9uqXe0NlY7GWAi\",\n  \"object\":
-        \"chat.completion\",\n  \"created\": 1796938820,\n  \"model\": \"gpt-5.4-mini-2026-03-17\",\n
-        \ \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\":
-        \"assistant\",\n        \"content\": \"one, two, three, four, five\",\n        \"refusal\":
-        null,\n        \"annotations\": []\n      },\n      \"finish_reason\": \"stop\"\n
-        \   }\n  ],\n  \"usage\": {\n    \"prompt_tokens\": 18,\n    \"completion_tokens\":
-        12,\n    \"total_tokens\": 30,\n    \"prompt_tokens_details\": {\n      \"cached_tokens\":
-        0,\n      \"audio_tokens\": 0\n    },\n    \"completion_tokens_details\":
-        {\n      \"reasoning_tokens\": 0,\n      \"audio_tokens\": 0,\n      \"accepted_prediction_tokens\":
-        0,\n      \"rejected_prediction_tokens\": 0\n    }\n  },\n  \"service_tier\":
-        \"default\",\n  \"system_fingerprint\": null\n}\n"
-    headers:
-      content-type:
-      - application/json
+      json:
+        model: gpt-5.4-mini
+        messages:
+        - role: user
+          content: Count from one to five in words, separated by commas.
+        max_completion_tokens: 64
+  response:
     status:
       code: 200
       message: OK
-version: 1
+    headers:
+      content-type:
+      - application/json
+    body:
+      json:
+        id: chatcmpl-EtgA8IqNYyOKeJc9uqXe0NlY7GWAi
+        object: chat.completion
+        created: 1796938820
+        model: gpt-5.4-mini-2026-03-17
+        choices:
+        - index: 0
+          message:
+            role: assistant
+            content: one, two, three, four, five
+            refusal: null
+            annotations: []
+          finish_reason: stop
+        usage:
+          prompt_tokens: 18
+          completion_tokens: 12
+          total_tokens: 30
+          prompt_tokens_details:
+            cached_tokens: 0
+            audio_tokens: 0
+          completion_tokens_details:
+            reasoning_tokens: 0
+            audio_tokens: 0
+            accepted_prediction_tokens: 0
+            rejected_prediction_tokens: 0
+        service_tier: default
+        system_fingerprint: null
+      layout: indented
