@@ -33,6 +33,7 @@ dev = [
     "anthropic>=2.20.0",
     "anyio>=4.16.0",
     "coverage>=7.18.0",
+    "httpx2>=2.18.1",
     "mypy>=2.4.1",
     "openai>=3.66.0",
     "pip-audit>=2.10.1",
@@ -49,8 +50,8 @@ strict = true
 files = ["src", "tests"]
 
 [tool.pytest.ini_options]
-# --block-network is pytest-recording's socket block: no test may reach the network.
-addopts = ["--strict-config", "--strict-markers", "--block-network"]
+# No flag blocks the network here: the plugin's replay guard does, for every test.
+addopts = ["--strict-config", "--strict-markers"]
 testpaths = ["tests"]
 
 [tool.coverage.run]

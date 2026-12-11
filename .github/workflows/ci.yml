@@ -59,6 +59,28 @@ jobs:
       - name: Run the tests under coverage, with the network blocked
         run: make test
 
+  # The network block patches Python's socket methods, and asyncio connects differently
+  # on Windows, so the suite also runs there. The block does not hold for asyncio on
+  # Windows; the tests mark that gap as a strict expected failure. This job runs pytest
+  # directly: the Makefile is not assumed to work on a Windows runner.
+  test-windows:
+    name: Test (Windows, Python 3.15)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.15"
+
+      - name: Run the tests, with the network blocked
+        run: uv run pytest -rA
+
   replay:
     name: Replay three times
     runs-on: ubuntu-latest
@@ -144,7 +166,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [lint, test, replay, build, audit, workflows]
+    needs: [lint, test, test-windows, replay, build, audit, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
