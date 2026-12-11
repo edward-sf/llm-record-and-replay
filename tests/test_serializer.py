@@ -221,6 +221,12 @@ def test_a_request_without_a_body_and_extra_fields_are_kept() -> None:
         lambda cassette: cassette["interactions"][0]["response"]["headers"].update(
             {"x-api-key": [b"planted-key"]}
         ),
+        # What VCR.py records for aiohttp when a response has no body.
+        lambda cassette: cassette["interactions"][0]["response"].update(body={}),
+        # What VCR.py records for tornado.
+        lambda cassette: cassette["interactions"][0]["response"].update(
+            headers=[("x-api-key", ["planted-key"])]
+        ),
     ],
 )
 def test_a_recording_that_cannot_be_stored_is_refused(
@@ -413,13 +419,47 @@ def test_a_refused_write_names_the_file_and_leaves_it_alone(tmp_path: Path) -> N
 
 
 def test_a_cassette_that_is_not_utf8_is_refused_by_name(tmp_path: Path) -> None:
-    from pytest_recording._vcr import CombinedPersister
-
     path = tmp_path / "exchange.yaml"
     path.write_bytes(b"format_version: 1\nkey: planted-key-\xe9\n")
     with pytest.raises(CassetteError) as refusal:
-        CassetteFiles(CombinedPersister([])).load_cassette(str(path), serializer)
+        CassetteFiles(None).load_cassette(str(path), serializer)
     assert str(refusal.value) == f"Cannot load the cassette {path}: it is not UTF-8."
+
+
+def test_a_cassette_that_cannot_be_read_is_not_treated_as_missing(
+    tmp_path: Path,
+) -> None:
+    # A directory in the cassette's place cannot be read on any platform.
+    path = tmp_path / "exchange.yaml"
+    path.mkdir()
+    with pytest.raises(CassetteError) as refusal:
+        CassetteFiles(None).load_cassette(path, serializer)
+    assert str(refusal.value).startswith(
+        f"Cannot load the cassette {path}: reading it failed with "
+    )
+
+
+def test_the_cassettes_a_mark_adds_are_loaded_and_the_one_at_fault_is_named(
+    tmp_path: Path,
+) -> None:
+    from pytest_recording._vcr import CombinedPersister
+
+    good, bad = tmp_path / "good.yaml", tmp_path / "bad.yaml"
+    good.write_text(serializer.serialize(recording("un")), encoding="utf-8")
+    bad.write_text("interactions: []\n", encoding="utf-8")
+
+    added = CassetteFiles(CombinedPersister([str(good), str(good)]))
+    requests, responses = added.load_cassette(tmp_path / "missing.yaml", serializer)
+    assert [request.uri for request in requests] == [
+        "https://api.example.test/v1/messages"
+    ]
+    assert [response["body"]["string"] for response in responses] == [b"un"]
+
+    with pytest.raises(CassetteError) as refusal:
+        CassetteFiles(CombinedPersister([str(bad)])).load_cassette(good, serializer)
+    assert str(refusal.value).startswith(
+        f"Cannot load the cassette {bad}: it has no format_version"
+    )
 
 
 BODIES = {
@@ -522,6 +562,26 @@ def test_a_recording_replays_the_bytes_it_recorded(
     assert provider.hits == len(BODIES)
     cassette = pytester.path / "cassettes" / "test_app" / "exchange.yaml"
     assert cassette.read_bytes() == written
+
+
+def test_a_cassette_with_metadata_replays(
+    pytester: pytest.Pytester, provider: Provider
+) -> None:
+    app = APP.replace("PORT", str(provider.server_port)).replace("BODIES", "{}")
+    pytester.makepyfile(
+        test_app=app
+        + """
+@pytest.mark.vcr
+def test_noted(vcr):
+    assert send_sync("/json").status_code == 200
+    # In replay VCR.py raises here unless the cassette's metadata was loaded.
+    assert vcr.get_metadata("recorded_by", "someone") == "someone"
+"""
+    )
+    recorded = pytester.runpytest("--record-mode=once", "-k", "test_noted")
+    recorded.assert_outcomes(passed=1)
+    pytester.runpytest("-k", "test_noted").assert_outcomes(passed=1)
+    assert provider.hits == 1
 
 
 def test_a_refused_write_shows_nothing_of_the_recording(
@@ -655,6 +715,31 @@ def test_the_default_configuration_does_not_warn(pytester: pytest.Pytester) -> N
 
         @pytest.mark.vcr
         def test_exchange():
+            pass
+        """
+    )
+    pytester.runpytest("-W", "error").assert_outcomes(passed=1)
+
+
+def test_a_cassette_without_vcrpy_private_attributes_does_not_fail_the_test(
+    pytester: pytest.Pytester,
+) -> None:
+    # The warning reads two attributes VCR.py does not expose, so it may rename them.
+    pytester.makepyfile(
+        """
+        import pytest
+
+        class Cassette:
+            path, requests = "invented.yaml", []
+
+            def find_requests_with_most_matches(self, request):
+                return []
+
+        @pytest.fixture
+        def vcr():
+            return Cassette()
+
+        def test_exchange(vcr):
             pass
         """
     )

@@ -74,11 +74,13 @@ def _llm_recording_guard(
         return
     from . import serializer
 
-    # VCR.py exposes neither of these, and a `serializer` or a `persister` in the
-    # test's `vcr_config` or mark replaces the plugin's without a word.
-    if vcr._serializer is not serializer or not isinstance(
-        vcr._persister, serializer.CassetteFiles
-    ):
+    # A `serializer` or a `persister` in the test's `vcr_config` or mark replaces the
+    # plugin's without a word.
+    # shortcut: VCR.py exposes neither attribute, so a release that renames one ends
+    # this warning and not the test. Read a public name when VCR.py offers one.
+    used = getattr(vcr, "_serializer", serializer)
+    files = getattr(vcr, "_persister", None)
+    if used is not serializer or not isinstance(files, serializer.CassetteFiles | None):
         warnings.warn(
             SerializerReplacedWarning(
                 "The configuration of this test replaces the serializer or the "

@@ -47,7 +47,7 @@ The parts of a cassette:
 - **A request** has a `method`, a `uri`, `headers` and a `body`, and nothing else. A request sent without a body has `body: null`.
 - **A response** has a `status` with a `code` and a `message`, `headers` and a `body`. Any other field VCR.py recorded for the response is kept after these.
 - **Headers** map each name to a list of text values, and are written sorted by name, capitals first.
-- **`metadata`** appears at the end only when VCR.py holds some for the cassette. `pytest-recording` 0.15.0 cannot load such a cassette, as [Known limits](#known-limits) explains.
+- **`metadata`** appears at the end only when VCR.py holds some for the cassette.
 
 ## How a body is stored
 
@@ -73,7 +73,7 @@ A JSON body in any other layout is stored as `text`. That covers other spacing, 
 
 **Every body is replayed byte for byte,** whichever key holds it. Before a cassette is written, the serializer reads its own output back and compares it with the recording. If the two differ, it refuses the write.
 
-Three things are not kept as they arrived:
+Four things are not kept as they arrived:
 
 - **Header order.** Headers are sorted by name. The values of a repeated header keep their order.
 - **Whether two values were one object.** The file never uses a YAML anchor, so a value used twice is written twice.
@@ -88,7 +88,8 @@ A cassette is read with PyYAML's safe load and written with its safe dump.
 
 - **A tag that would build a Python object is refused.** A file containing `!!python/object/apply:os.system`, or any other tag outside standard YAML, fails to load, and nothing is built or called.
 - **A cassette that is not in this format is refused.** Each part is checked when the file is loaded, so a mistake in a cassette edited by hand is reported before the test runs.
-- **A cassette that cannot be loaded is not recorded over.** The error stops the test before any request is made. There are two exceptions, both in `pytest-recording`: `--record-mode=rewrite` deletes the cassette before it is read, and a file the process has no permission to read is treated as missing.
+- **A cassette that cannot be loaded is not recorded over.** The error stops the test before any request is made. That includes a file that exists and cannot be read, which is refused and not treated as missing. The one exception is `--record-mode=rewrite`, where `pytest-recording` deletes the cassette before it is read.
+- **Only the serializer opens a cassette.** It reads the test's own cassette and then any extra cassettes the `vcr` mark names, in that order. An error names the one file at fault. Metadata is kept from the test's own cassette only, because that is the only one written.
 
 An error names the cassette file and what is wrong:
 
@@ -127,8 +128,6 @@ filterwarnings = ["ignore::pytest_llm_recording.plugin.SerializerReplacedWarning
 
 ## Known limits
 
-- **Only recordings made through `httpx` and `httpx2` are proven.** Those are the clients the OpenAI and Anthropic SDKs use. The response VCR.py builds for `aiohttp`, `tornado` or `boto3` has another shape in places, such as a response with no body or a header value in bytes, and the serializer fails on those instead of storing them.
-- **`pytest-recording` 0.15.0 cannot load a cassette that has VCR.py metadata.** A test that calls the cassette's `get_metadata` records a cassette the serializer can read, and `pytest-recording` then fails on it with `ValueError: too many values to unpack`. The same happens with VCR.py's own serializer.
+- **Only recordings made through `httpx` and `httpx2` are proven.** Those are the clients the OpenAI and Anthropic SDKs use. The response VCR.py builds for `aiohttp`, `tornado` or `boto3` has another shape in places: a response with no body, headers as a list of pairs, or a header value in bytes. The serializer refuses to write those, in an error that names the cassette, and does not store them.
 - **Reading is done in pure Python.** PyYAML's C loader is faster, but it is not installed everywhere, and one loader on every machine keeps replay the same on every machine. Measured on a 2026 laptop: a cassette of 0.9 MB made almost entirely of small JSON fields took half a second to read. A cassette of a few tens of kilobytes takes a few milliseconds.
-- **A test that loads several cassettes gets all their names in an error.** `pytest-recording` reads the extra cassettes a `vcr` mark names, so the plugin cannot tell which file was at fault.
 - **Credentials are not removed yet.** Redaction is a later sub-issue. It will run inside the serializer, which every write already passes through.

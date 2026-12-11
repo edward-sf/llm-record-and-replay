@@ -12,9 +12,13 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import yaml
-from vcr.serialize import (  # type: ignore[import-untyped]
-    serialize as _serialize_with,
+from vcr.persisters.filesystem import (  # type: ignore[import-untyped]
+    CassetteNotFoundError,
 )
+from vcr.serialize import (  # type: ignore[import-untyped]
+    deserialize as _deserialize_with,
+)
+from vcr.serialize import serialize as _serialize_with
 
 FORMAT_VERSION = 1
 
@@ -67,8 +71,19 @@ _Dumper.add_representer(_Block, _represent_str)
 def serialize(cassette_dict: dict[str, Any]) -> str:
     """Lay out what VCR.py recorded as the text of a cassette file."""
     document: dict[str, Any] = {"format_version": FORMAT_VERSION, "interactions": []}
-    for interaction in cassette_dict["interactions"]:
+    for number, interaction in enumerate(cassette_dict["interactions"], 1):
         request, response = interaction["request"], interaction["response"]
+        held = response.get("body")
+        if not isinstance(response.get("headers"), dict) or not (
+            isinstance(held, dict) and "string" in held
+        ):
+            # VCR.py's aiohttp stub records a response with no body as an empty
+            # mapping, and its tornado stub records headers as a list of pairs.
+            raise CassetteError(
+                f"response {number} has a shape this release does not store. It "
+                "stores what VCR.py records for httpx, and not everything it records "
+                "for aiohttp or tornado"
+            )
         extra = sorted(response.keys() - {"status", "headers", "body"})
         document["interactions"].append(
             {
@@ -285,26 +300,44 @@ def _refuse(action: str, paths: str, reason: str) -> NoReturn:
 
 
 class CassetteFiles:
-    """pytest-recording's persister, which this one wraps for two reasons.
+    """The persister, which stands in for pytest-recording's for two reasons.
 
-    An error names the cassette file, and a cassette is written as UTF-8 with Unix
-    line endings on every platform, where VCR.py would use the machine's own.
+    An error names the cassette file at fault, and a cassette is read and written as
+    UTF-8 with Unix line endings on every platform, where VCR.py would use the
+    machine's own. It takes pytest-recording's persister for one thing only: the
+    extra cassettes a ``vcr`` mark names, which are loaded after the test's own.
     """
 
     def __init__(self, inner: Any) -> None:
         self._inner = inner
 
     def load_cassette(self, cassette_path: Any, serializer: Any) -> Any:
-        # shortcut: names every file the test loads, not the one at fault,
-        # because pytest-recording reads the cassettes a mark adds itself.
-        paths = [cassette_path, *getattr(self._inner, "extra_paths", [])]
-        names = " or ".join(str(path) for path in paths)
-        try:
-            return self._inner.load_cassette(cassette_path, serializer)
-        except CassetteError as error:
-            _refuse("load", names, str(error))
-        except UnicodeDecodeError:
-            _refuse("load", names, "it is not UTF-8")
+        requests: list[Any] = []
+        responses: list[Any] = []
+        metadata: list[Any] = []
+        extra = getattr(self._inner, "extra_paths", [])
+        for path in dict.fromkeys(str(path) for path in [cassette_path, *extra]):
+            try:
+                text = Path(path).read_text(encoding="utf-8")
+            except FileNotFoundError:
+                continue
+            except UnicodeDecodeError:
+                _refuse("load", path, "it is not UTF-8")
+            except OSError as error:
+                # Not treated as missing: a record mode would call the provider again.
+                _refuse("load", path, f"reading it failed with {type(error).__name__}")
+            try:
+                asked, answered, *noted = _deserialize_with(text, serializer)
+            except CassetteError as error:
+                _refuse("load", path, str(error))
+            requests += asked
+            responses += answered
+            # Only the test's own cassette is written, so only its metadata is kept.
+            if path == str(cassette_path):
+                metadata = noted
+        if not requests:
+            raise CassetteNotFoundError
+        return requests, responses, *metadata
 
     def save_cassette(
         self, cassette_path: Any, cassette_dict: dict[str, Any], serializer: Any
