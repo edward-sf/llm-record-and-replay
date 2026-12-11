@@ -2,7 +2,7 @@
 
 Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and the first part of `v0.1.0`: the [replay guard](docs/replay-guard.md), which blocks the network and fails a test whose request had no recording. None of the capabilities below is available yet.
+> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and the first parts of `v0.1.0`: the [replay guard](docs/replay-guard.md), which blocks the network and fails a test whose request had no recording, and the [cassette format](docs/cassette-format.md), which stores bodies as readable YAML and loads without executing code. None of the capabilities below is complete yet.
 
 ## Why It Exists
 
@@ -43,7 +43,7 @@ The six guarantees the product will never break are in [docs/PRODUCT.md](docs/PR
 
 ## Tech Stack
 
-Python 3.11+, as a pytest plugin on top of `pytest-recording` and VCR.py. Schema checks will use `jsonschema`, and the optional semantic checks `fastembed`. The project is built with `uv` and hatchling and checked with `ruff`, `mypy` and `pytest`. The reasons, and the alternatives that were weighed, are in [ADR-0001](docs/adr/0001-pytest-plugin-on-vcrpy.md).
+Python 3.11+, as a pytest plugin on top of `pytest-recording` and VCR.py. Cassettes are read and written with PyYAML, which VCR.py already installs. Schema checks will use `jsonschema`, and the optional semantic checks `fastembed`. The project is built with `uv` and hatchling and checked with `ruff`, `mypy` and `pytest`. The reasons, and the alternatives that were weighed, are in [ADR-0001](docs/adr/0001-pytest-plugin-on-vcrpy.md).
 
 ## Documentation
 
@@ -53,6 +53,7 @@ These documents describe the project as it stands:
 - [Roadmap to `v1.0.0`](docs/ROADMAP.md)
 - [Stack decision](docs/adr/0001-pytest-plugin-on-vcrpy.md)
 - [The replay guard](docs/replay-guard.md): the network block, the loopback setting and the report for a request with no recording
+- [The cassette format](docs/cassette-format.md): the layout, its version, what is replayed byte for byte, and what a load refuses
 - [Agent guide](AGENTS.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 

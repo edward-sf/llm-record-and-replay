@@ -15,11 +15,11 @@ The package is a pytest plugin layered on `pytest-recording` and VCR.py. It adds
 - **Only VCR.py intercepts HTTP.** Do not add an interceptor, a transport or a socket patch. The one possible exception is a playback shim for timeouts, and only if the sub-issue "Decide on, and if accepted add, timeout injection" amends ADR-0001 to allow it.
 - **Do not add a proxy or a mock server.**
 - **The core package never imports a provider SDK or a framework.** `openai`, `anthropic`, `langchain` and `langgraph` appear only in tests and examples. Wire readers parse JSON and server-sent events themselves.
-- **Only the serializer reads and writes cassette files.** The matcher, the readers, the scan and the diff go through it.
+- **Only the serializer reads and writes cassette files.** The matcher, the readers, the scan and the diff go through it. Its layout is in `docs/cassette-format.md`.
 - **Wire readers serve the assertions and the diff only.** The matcher never calls one, so improving a reader cannot change which recording a request matches.
 - **Assertions and the diff never call a model API,** and never use an LLM as a judge.
 - **Tests make no network request and download no model.**
-- **Runtime dependencies are `vcrpy`, `pytest-recording` and `jsonschema`.** `fastembed` belongs to the optional semantic extra only. Do not add `rich`, or Pydantic as a cassette schema. Any other new runtime dependency needs its reason in the pull request.
+- **Runtime dependencies are `vcrpy`, `pytest-recording`, `jsonschema` and `pyyaml`.** `pyyaml` is declared because the serializer imports it; VCR.py already installs it. `fastembed` belongs to the optional semantic extra only. Do not add `rich`, or Pydantic as a cassette schema. Any other new runtime dependency needs its reason in the pull request.
 - **Python only before `v1.0.0`.**
 
 Crossing a boundary needs a new ADR, not a pull request comment.
