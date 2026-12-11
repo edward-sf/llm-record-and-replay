@@ -1,4 +1,4 @@
-.PHONY: format lint typecheck test replay build audit lint-workflows
+.PHONY: format lint typecheck test replay build release-notes audit lint-workflows
 
 format:
 	uv run ruff format
@@ -28,9 +28,25 @@ replay:
 	cat .replay-1.txt
 
 build:
-	uv build
+	uv build --clear
 	# The wheel must register the plugin in an environment that holds nothing else.
 	uv run --isolated --no-project --with dist/*.whl pytest -VV | grep pytest-llm-recording
+	# A wheel without this marker gives its users no types.
+	unzip -l dist/*.whl | grep -q pytest_llm_recording/py.typed
+
+# What a release needs before anything is built. TAG must be `v` followed by the
+# version in pyproject.toml, and CHANGELOG.md must have an entry under a heading
+# `## <version>`. Prints the entry, which becomes the GitHub release notes.
+# Usage: make release-notes TAG=v0.1.0
+release-notes:
+	@version="$$(uv version --short)"; \
+	[ "$$TAG" = "v$$version" ] || { \
+		echo "error: tag '$$TAG' is not 'v$$version', the version in pyproject.toml" >&2; exit 1; }; \
+	notes="$$(awk -v version="$$version" \
+		'$$1 == "##" { inside = ($$2 == version); next } inside' CHANGELOG.md)"; \
+	[ -n "$$notes" ] || { \
+		echo "error: CHANGELOG.md has no entry under '## $$version'" >&2; exit 1; }; \
+	printf '%s\n' "$$notes"
 
 audit:
 	uv export --locked --all-groups --no-emit-project --format requirements.txt --quiet --output-file .audit-requirements.txt

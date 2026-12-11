@@ -1,0 +1,123 @@
+name: Release
+
+# Pushing a version tag publishes that version. The tag is checked against main,
+# pyproject.toml and CHANGELOG.md, the package is built once, and the same files go
+# to PyPI and then to a GitHub release. No PyPI token is stored anywhere: PyPI
+# trusts this workflow, in the `pypi` environment, and gives the `publish` job a
+# token that lasts minutes. CONTRIBUTING.md has the steps for the person releasing.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions: {}
+
+# One run for each tag, and a run that has started is never cancelled part-way.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Every uv command fails when uv.lock does not match pyproject.toml.
+  UV_LOCKED: "1"
+
+jobs:
+  build:
+    name: Check the tag and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the tagged commit
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All of main's history, to check that the tagged commit is part of it.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # What is published is built from the tagged commit and uv.lock alone.
+          enable-cache: false
+
+      # A tag can be pushed on any commit. Only one that reached main passed the
+      # required checks.
+      - name: Check that the tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+
+      - name: Check the tag against the version, and take the changelog entry
+        env:
+          TAG: ${{ github.ref_name }}
+        run: make --silent release-notes > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Build the package and load the plugin from the wheel
+        run: make build
+
+      - name: Keep the distributions for the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          # Named by type, so that nothing else in dist/ can reach PyPI.
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Keep the release notes for the last job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The trusted publisher on PyPI names this environment, so no other job or
+    # workflow in the repository can publish.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pytest-llm-recording/
+    permissions:
+      id-token: write # the OIDC token PyPI exchanges for an upload token; no other job has it
+    steps:
+      - name: Fetch the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI through trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  # Runs after PyPI accepted the files, so a GitHub release always has a package
+  # behind it. If only this job fails, run it again by itself.
+  github-release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release; no other job can write to the repository
+    steps:
+      - name: Fetch the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Fetch the release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+
+      - name: Create the release with the changelog entry as its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file release-notes.md

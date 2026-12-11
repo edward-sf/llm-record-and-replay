@@ -109,7 +109,8 @@ Before requesting review or merging a PR, verify:
    - `make typecheck`: `mypy` in strict mode.
    - `make test`: `pytest` under `coverage`, with the network blocked.
    - `make replay`: the provider SDK cassettes, replayed three times with identical results.
-   - `make build`: `uv build`, and a check that the wheel registers the plugin.
+   - `make build`: `uv build`, and a check that the wheel registers the plugin and carries its `py.typed` marker.
+   - `make release-notes TAG=v<version>`: the tag matches the version in `pyproject.toml`, and `CHANGELOG.md` has an entry for it. CI runs it with the current version.
    - `make audit`: `pip-audit` against the locked dependencies.
    - `make lint-workflows`: `actionlint` and `zizmor`, after a workflow change; it needs `actionlint` installed.
 
@@ -129,7 +130,7 @@ Before requesting review or merging a PR, verify:
 `pytest-llm-recording` follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 - `v0.1.0` – `v0.N.0`: Vertical pre-GA phases leading to feature completion, as planned in `docs/ROADMAP.md`.
-- `v1.0.0-rc.1`: Feature-complete release candidate for final testing and sign-off.
+- `v1.0.0rc1`: Feature-complete release candidate for final testing and sign-off. The version is written the way Python packaging spells it, `1.0.0rc1`, because the tag must equal `v` plus the version.
 - `v1.0.0`: General Availability release with the backwards-compatibility guarantees below.
 
 From `v1.0.0`, within each major version:
@@ -140,3 +141,66 @@ From `v1.0.0`, within each major version:
 - **Supported ranges:** the versions of Python, `vcrpy`, `pytest-recording` and the provider SDKs that a release supports are stated in the README, and the promises above hold within them.
 
 A change that breaks any of these waits for the next major version and is marked with `!` in its pull request title. Before `v1.0.0` these surfaces may still change between minor versions, and each such change is called out in the changelog.
+
+### Cutting a Release
+
+The version is written in one place, `pyproject.toml`. A release is the tag `v<version>` on a commit of `main`. Pushing that tag runs the `Release` workflow, which builds the package once, publishes it to PyPI through [trusted publishing](https://docs.pypi.org/trusted-publishers/) and then creates the GitHub release, with that version's `CHANGELOG.md` entry as its notes. No PyPI token exists, in the repository or anywhere else.
+
+1. **Set the version** on a `release/<issue-number>-<summary>` branch. This updates `pyproject.toml` and `uv.lock` together:
+
+   ```bash
+   uv version 0.2.0
+   ```
+
+2. **Write the changelog entry.** In `CHANGELOG.md`, put a heading `## 0.2.0 - YYYY-MM-DD` below `## Unreleased`, and say under it what the release holds, what it does not, and anything it breaks.
+3. **Check both.** The first command prints the entry exactly as the GitHub release will show it:
+
+   ```bash
+   make release-notes TAG=v0.2.0
+   ```
+
+   ```bash
+   make build
+   ```
+
+4. **Open the pull request and merge it** once its checks pass.
+5. **Tag the merge commit and push the tag.** This is the step that publishes:
+
+   ```bash
+   git switch main && git pull
+   ```
+
+   ```bash
+   git tag v0.2.0 && git push origin v0.2.0
+   ```
+
+6. **Watch the `Release` workflow,** and approve the `pypi` deployment if the environment asks for a reviewer.
+7. **Install it from PyPI** in a fresh environment, which is the one thing no earlier step can prove:
+
+   ```bash
+   uv run --isolated --no-project --with pytest-llm-recording==0.2.0 pytest -VV
+   ```
+
+The workflow stops before anything is published when the tagged commit is not on `main`, when the tag is not `v` plus the version in `pyproject.toml`, when `CHANGELOG.md` has no entry for the version, or when `uv.lock` is out of date.
+
+When a run fails:
+
+- **Before the `Publish to PyPI` job succeeded,** nothing was published. Fix `main` through a pull request, delete the tag, and push it again on the new commit.
+- **After it succeeded,** the version is on PyPI for good. PyPI never accepts the same version twice, even after a deletion, so a fix ships as the next patch version.
+- **If only `Create the GitHub release` failed,** run that job again from the workflow run's page. It reuses the files that were published.
+
+### One-Time Setup for Trusted Publishing
+
+Two things outside the repository make the workflow able to publish. Both belong to the owner of the PyPI project.
+
+On PyPI, a trusted publisher for GitHub Actions, added as a pending publisher before the first release and found afterwards under the project's publishing settings:
+
+| Field | Value |
+| :--- | :--- |
+| PyPI project name | `pytest-llm-recording` |
+| Owner | `edward-sf` |
+| Repository name | `pytest-llm-recording` |
+| Workflow name | `release.yml` |
+| Environment name | `pypi` |
+
+On GitHub, an environment named `pypi`. The `publish` job runs in it, and PyPI refuses a token from any job that does not. A required reviewer on the environment makes every publish wait for an approval, and a deployment rule for tags matching `v*` stops a branch from using it.
