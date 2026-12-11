@@ -113,6 +113,11 @@ jobs:
       - name: Build the package and load the plugin from the wheel
         run: make build
 
+      # The release workflow runs the same target for a pushed tag. Running it here
+      # means a version without a changelog entry fails before it reaches main.
+      - name: Check that the changelog has an entry for the current version
+        run: make --silent release-notes TAG="v$(uv version --short)"
+
   audit:
     name: Audit dependencies
     runs-on: ubuntu-latest

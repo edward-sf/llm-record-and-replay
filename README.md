@@ -2,7 +2,7 @@
 
 Record an LLM application's model and tool calls once, then replay them offline in pytest.
 
-> **Status:** pre-release. This repository holds the product specification, the stack decision, the roadmap and the first parts of `v0.1.0`: the [replay guard](docs/replay-guard.md), which blocks the network and fails a test whose request had no recording, and the [cassette format](docs/cassette-format.md), which stores bodies as readable YAML and loads without executing code. None of the capabilities below is complete yet.
+> **Status:** `0.1.0` is the first release, and an early one. It holds the [replay guard](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/replay-guard.md), which blocks the network and fails a test whose request had no recording, and the [cassette format](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/cassette-format.md), which stores bodies as readable YAML and loads without executing code. Both are proven against the OpenAI and Anthropic Python SDKs. It does not yet redact credentials or match on the request body by default: read "What `0.1.0` leaves to you" below before you record.
 
 ## Why It Exists
 
@@ -10,26 +10,71 @@ LLM applications are non-deterministic and cost money to call, so most teams eit
 
 `pytest-llm-recording` is for the engineer building an agent or a RAG application, the reviewer reading a pull request that changes a prompt, and the team weighing a model upgrade. It tests the application, not the model.
 
-## Architecture
+## Install
 
-```mermaid
-flowchart TB
-    Test["A pytest test marked for recording"] --> App["The application under test"]
-    App --> SDK["OpenAI or Anthropic SDK, directly or through LangChain"]
-    SDK --> VCR["VCR.py, driven by pytest-recording"]
-    VCR -- "record modes only" --> Provider["Provider API"]
-    VCR <--> Cassette[("Cassette file in git")]
-    Plugin["pytest-llm-recording: replay guard, matcher, redacting serializer"] -.-> VCR
-    Cassette --> Readers["Wire readers"]
-    Readers --> Assertions["Behavioural assertions"]
-    Readers --> Diff["Diff command"]
+```bash
+pip install pytest-llm-recording
 ```
 
-The package is a pytest plugin layered on VCR.py, which does the recording, and it writes no HTTP interception of its own. It adds the parts that understand LLM traffic: a matcher, a serializer that redacts, a guard that keeps replay offline, and readers that turn a recording into tool calls and text for the assertions and the diff. The data model is in [docs/PRODUCT.md](docs/PRODUCT.md).
+It needs Python 3.11 or later, and installs `pytest-recording` and VCR.py, which do the recording. The plugin is active as soon as it is installed: pytest loads it through its entry point, and from then on the network is blocked for every test.
+
+## Use
+
+Mark a test with `vcr`, the mark `pytest-recording` provides:
+
+```python
+import pytest
+from openai import OpenAI
+
+PROMPT = "Count from one to five in words, separated by commas."
+
+
+@pytest.mark.vcr
+def test_counts_to_five():
+    completion = OpenAI().chat.completions.create(
+        model="gpt-5.4-mini",
+        max_completion_tokens=64,
+        messages=[{"role": "user", "content": PROMPT}],
+    )
+    assert "three" in completion.choices[0].message.content
+```
+
+Record it once, on your own machine and with your own key. This calls the provider and costs money:
+
+```bash
+pytest --record-mode=once
+```
+
+After that, plain `pytest` replays the cassette, in CI as well. The network stays blocked, and a request with no recording fails the test, in a report that names the cassette and what differs. The SDK still asks for a key when it builds its client, so give replay any placeholder, such as `OPENAI_API_KEY=replay`.
+
+### What `0.1.0` leaves to you
+
+Two protections the product is built around are not written yet. Until they are, set them up through VCR.py's own configuration:
+
+```python
+import pytest
+
+
+@pytest.fixture(scope="module")
+def vcr_config():
+    return {
+        # 0.1.0 does not redact. Without this, your API key is written to the cassette.
+        "filter_headers": ["authorization", "x-api-key", "cookie"],
+        # VCR.py ignores the body by default, and every prompt goes to the same URL.
+        "match_on": ["method", "scheme", "host", "port", "path", "query", "body"],
+    }
+```
+
+- **Credentials are not redacted.** The list above covers the request headers the OpenAI and Anthropic APIs carry a key in, and nothing else. Response headers can hold an organisation name and cookies. Read every cassette before you commit it. This repository's own tests go further and keep only a short list of named headers, as [`tests/test_sdk_replay.py`](https://github.com/edward-sf/pytest-llm-recording/blob/main/tests/test_sdk_replay.py) shows.
+- **The request body is not matched by default.** With `body` in `match_on` the comparison is byte for byte, so a field that changes on every run breaks the match. The matcher that compares parsed JSON and ignores such fields is planned for `v0.2.0`.
+
+## Architecture
+
+The package is a pytest plugin layered on VCR.py, which does the recording, and it writes no HTTP interception of its own. It adds the parts that understand LLM traffic. Two exist in `0.1.0`: a guard that keeps replay offline, and a serializer that owns the cassette format. The rest are planned: a matcher, redaction inside the serializer, and readers that turn a recording into tool calls and text for the assertions and the diff. The diagram and the data model are in [docs/PRODUCT.md](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/PRODUCT.md#architecture-and-data-model).
 
 ## Core Capabilities (`v1.0.0` Scope)
 
-None of these is complete yet. This is what `v1.0.0` will do:
+None of these is complete in `0.1.0`. This is what `v1.0.0` will do:
 
 - **Record and replay in pytest:** a test will record its model calls once, with your own key, and replay them in CI with the network blocked and no API spend.
 - **Matching that tells prompts apart:** a request will match a recording only when its whole body matches, apart from a documented list of fields that change on every run.
@@ -39,24 +84,25 @@ None of these is complete yet. This is what `v1.0.0` will do:
 - **Fault injection:** an edited cassette will simulate a rate limit or a malformed model response.
 - **MCP tool calls:** request-and-response tool calls to an MCP server over HTTP will be recorded and replayed.
 
-The six guarantees the product will never break are in [docs/PRODUCT.md](docs/PRODUCT.md#guarantees).
+The six guarantees the product will never break are in [docs/PRODUCT.md](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/PRODUCT.md#guarantees).
 
 ## Tech Stack
 
-Python 3.11+, as a pytest plugin on top of `pytest-recording` and VCR.py. Cassettes are read and written with PyYAML, which VCR.py already installs. Schema checks will use `jsonschema`, and the optional semantic checks `fastembed`. The project is built with `uv` and hatchling and checked with `ruff`, `mypy` and `pytest`. The reasons, and the alternatives that were weighed, are in [ADR-0001](docs/adr/0001-pytest-plugin-on-vcrpy.md).
+Python 3.11+, as a pytest plugin on top of `pytest-recording` and VCR.py. Cassettes are read and written with PyYAML, which VCR.py already installs. Schema checks will use `jsonschema`, and the optional semantic checks `fastembed`. The project is built with `uv` and hatchling and checked with `ruff`, `mypy` and `pytest`. The reasons, and the alternatives that were weighed, are in [ADR-0001](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/adr/0001-pytest-plugin-on-vcrpy.md).
 
 ## Documentation
 
 These documents describe the project as it stands:
 
-- [Product specification](docs/PRODUCT.md)
-- [Roadmap to `v1.0.0`](docs/ROADMAP.md)
-- [Stack decision](docs/adr/0001-pytest-plugin-on-vcrpy.md)
-- [The replay guard](docs/replay-guard.md): the network block, the loopback setting and the report for a request with no recording
-- [The cassette format](docs/cassette-format.md): the layout, its version, what is replayed byte for byte, and what a load refuses
-- [Agent guide](AGENTS.md)
-- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
+- [Product specification](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/PRODUCT.md)
+- [Roadmap to `v1.0.0`](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/ROADMAP.md)
+- [Stack decision](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/adr/0001-pytest-plugin-on-vcrpy.md)
+- [The replay guard](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/replay-guard.md): the network block, the loopback setting and the report for a request with no recording
+- [The cassette format](https://github.com/edward-sf/pytest-llm-recording/blob/main/docs/cassette-format.md): the layout, its version, what is replayed byte for byte, and what a load refuses
+- [Changelog](https://github.com/edward-sf/pytest-llm-recording/blob/main/CHANGELOG.md)
+- [Agent guide](https://github.com/edward-sf/pytest-llm-recording/blob/main/AGENTS.md)
+- [Contributing](https://github.com/edward-sf/pytest-llm-recording/blob/main/CONTRIBUTING.md) and [security policy](https://github.com/edward-sf/pytest-llm-recording/blob/main/SECURITY.md)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/edward-sf/pytest-llm-recording/blob/main/LICENSE).
