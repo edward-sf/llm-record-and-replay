@@ -7,6 +7,7 @@ recording made is of that server, into pytester's temporary directory.
 """
 
 import socket
+import sys
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
@@ -22,6 +23,26 @@ pytestmark = pytest.mark.block_network(allowed_hosts=[r"127\.0\.0\.1$"])
 
 # Taken at import, before any test has blocked the network.
 REAL_CONNECT = socket.socket.connect
+
+# A known gap, measured on a Windows runner: pytest-recording's block replaces
+# socket.socket.connect, and asyncio's default event loop on Windows connects through
+# ConnectEx instead, so an async test that VCR.py does not patch is not blocked there.
+# The mark is strict, so the Windows job fails on the day the block starts to hold.
+EVERY_CLIENT = pytest.mark.parametrize(
+    "suite",
+    [
+        "sync",
+        pytest.param(
+            "async",
+            marks=pytest.mark.xfail(
+                sys.platform == "win32",
+                strict=True,
+                reason="pytest-recording's block does not cover asyncio on Windows",
+            ),
+        ),
+    ],
+    indirect=True,
+)
 
 # The application under test. Its prompts and keys are invented, and the keys are
 # planted to show that a miss report never prints one. PORT and CLIENT are filled in
@@ -172,6 +193,7 @@ def recorded(suite: pytest.Pytester, provider: Provider) -> pytest.Pytester:
     return suite
 
 
+@EVERY_CLIENT
 def test_unmarked_test_cannot_connect(
     suite: pytest.Pytester, provider: Provider
 ) -> None:
@@ -208,6 +230,7 @@ def test_allow_loopback_allows_only_loopback(host: str, allowed: bool) -> None:
     assert is_host_in_allowed_hosts(host, list(LOOPBACK_HOSTS)) is allowed
 
 
+@EVERY_CLIENT
 def test_record_mode_reaches_the_provider_from_a_marked_test_only(
     recorded: pytest.Pytester, provider: Provider
 ) -> None:

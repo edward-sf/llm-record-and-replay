@@ -12,11 +12,12 @@ The block is the one `pytest-recording` ships as `--block-network`. The plugin t
 
 ### What the block covers
 
-**The block covers Python sockets.** It replaces `socket.socket.connect` and `connect_ex` while a test runs, and puts them back when the test ends, whether it passed or failed. A client built on Python's `socket` module connects that way. That includes `httpx2`, which the OpenAI and Anthropic SDKs use, through both its synchronous and its asynchronous client on asyncio's default event loop on Linux and macOS. `pytest-recording` blocks `pycurl` as well.
+**The block covers Python sockets.** It replaces `socket.socket.connect` and `connect_ex` while a test runs, and puts them back when the test ends, whether it passed or failed. A client built on Python's `socket` module connects that way. That includes `httpx2`, which the OpenAI and Anthropic SDKs use, through both its synchronous and its asynchronous client, except for asyncio on Windows, as described below. `pytest-recording` blocks `pycurl` as well.
 
 The block does not cover:
 
-- **A client with its own sockets,** written in C or Rust, or an event loop that connects without `socket.socket.connect`. That includes asyncio's proactor event loop, the default on Windows, which connects through `ConnectEx`: this comes from reading asyncio's source, not from a run, because CI runs on Linux only. `uvloop` connects in C and is expected to be the same; it was not checked.
+- **asyncio on Windows.** asyncio's default event loop on Windows connects through `ConnectEx` and not through `socket.socket.connect`. Measured in CI on a Windows runner: an async test that is not marked `vcr` reached a local server with the block on. Synchronous clients are blocked on Windows, and a test marked `vcr` is unaffected, because VCR.py refuses an unrecorded request before any connection is made. The Windows job in CI fails on the day this changes.
+- **A client with its own sockets,** written in C or Rust. `uvloop` connects in C and is expected to be in this group; it was not checked.
 - **Connectionless UDP.** `sendto` on a socket that was never connected is not blocked.
 - **DNS lookups.** A host name is still resolved; it is the connection that fails.
 - **A subprocess.** The block lives in the test process.

@@ -11,7 +11,7 @@ Where GitHub offers rulesets to this repository, the `main` branch is protected 
 - **Pull Requests required:** Direct pushes to `main` are blocked; every change lands via a PR.
 - **Linear history enforced:** Merge commits are disabled; **Squash & Merge** is the default (using the PR title as the commit subject), with Rebase & Merge available when multi-commit history is intentional.
 - **Force pushes & deletions blocked:** `main` cannot be force-pushed or deleted.
-- **Required status checks:** `PR Conventions`, `Secret scan` and `CI`. `CI` is the last job of the `CI` workflow and passes only when every other job in it passed: lint and typecheck, the tests on each supported Python version, the three-times replay, the build, the dependency audit and the workflow lint. CodeQL runs on every pull request and reports to the Security tab; it is not a required check, because its jobs pass whenever the analysis runs, whatever it finds.
+- **Required status checks:** `PR Conventions`, `Secret scan` and `CI`. `CI` is the last job of the `CI` workflow and passes only when every other job in it passed: lint and typecheck, the tests on each supported Python version, the tests on Windows, the three-times replay, the build, the dependency audit and the workflow lint. CodeQL runs on every pull request and reports to the Security tab; it is not a required check, because its jobs pass whenever the analysis runs, whatever it finds.
 - **Conversation resolution:** All PR review threads must be resolved prior to merge.
 - **Auto-delete head branches:** Merged PR branches are deleted automatically on GitHub.
 

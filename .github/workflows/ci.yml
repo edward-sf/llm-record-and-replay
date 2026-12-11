@@ -60,8 +60,9 @@ jobs:
         run: make test
 
   # The network block patches Python's socket methods, and asyncio connects differently
-  # on Windows, so the suite also runs there. It runs pytest directly: the Makefile is
-  # not assumed to work on a Windows runner.
+  # on Windows, so the suite also runs there. The block does not hold for asyncio on
+  # Windows; the tests mark that gap as a strict expected failure. This job runs pytest
+  # directly: the Makefile is not assumed to work on a Windows runner.
   test-windows:
     name: Test (Windows, Python 3.15)
     runs-on: windows-latest
@@ -165,7 +166,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [lint, test, replay, build, audit, workflows]
+    needs: [lint, test, test-windows, replay, build, audit, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
